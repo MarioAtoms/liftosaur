@@ -119,6 +119,8 @@ export function ReportsScreen(): JSX.Element {
 
 function Overview(props: { report: INutritionReport }): JSX.Element {
   const { report } = props;
+  const inRange = (key: "protein" | "calories", days: number): string =>
+    report.days.some((day) => day[key] !== "none") ? `${days} of ${report.countedDays}` : "–";
   const averages = { nutrients: report.averages, unknown: report.incomplete };
   const facts: [string, string][] = [
     ["Average protein", report.countedDays > 0 ? Nutrients_formatWithUnit(averages, "protein") : "–"],
@@ -127,8 +129,8 @@ function Overview(props: { report: INutritionReport }): JSX.Element {
       `Average ${NUTRIENT_LABELS[key].toLowerCase()}`,
       report.countedDays > 0 ? Nutrients_formatWithUnit(averages, key) : "–",
     ]),
-    ["Days in protein range", `${report.proteinDays} of ${report.countedDays}`],
-    ["Days in calorie range", `${report.calorieDays} of ${report.countedDays}`],
+    ["Days in protein range", inRange("protein", report.proteinDays)],
+    ["Days in calorie range", inRange("calories", report.calorieDays)],
     ["Days logged", `${report.loggedDays} of 7`],
     ["Workouts", String(report.workoutDays)],
   ];

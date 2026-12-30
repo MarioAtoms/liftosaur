@@ -52,8 +52,8 @@ export function EntrySheet(props: { entry: ILogEntry; onClose: () => void }): JS
     }
   };
   const duplicate = (): Promise<void> => {
-    const [copy] = Diary_copy([entry], next.date, newId, Date.now());
-    return write({ ...copy, sectionId }, `Added another ${entry.name}`, copy.id);
+    const [copy] = Diary_copy([next], next.date, newId, Date.now());
+    return write(copy, `Added another ${entry.name}`, copy.id);
   };
   return (
     <Sheet title={entry.name} name="entry-sheet" onClose={props.onClose}>

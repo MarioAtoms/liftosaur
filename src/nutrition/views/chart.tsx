@@ -18,7 +18,7 @@ export function Chart(props: { bars: IChartBar[]; nutrient: INutrientKey; name: 
   const top = Math.max(1, ...bars.map((bar) => Math.max(bar.value ?? 0, bar.goal ?? 0)));
   const unit = Nutrients_unit(nutrient);
   const text = (value: number | undefined): string =>
-    value == null ? "nothing logged" : `${Nutrients_round(value, nutrient)} ${unit}`;
+    value == null ? "no number" : `${Nutrients_round(value, nutrient)} ${unit}`;
   const hasGoal = bars.some((bar) => bar.goal != null);
   return (
     <figure data-testid={props.name}>

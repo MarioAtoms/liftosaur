@@ -39,9 +39,12 @@ import {
   Draft_versionWrites,
 } from "../../src/nutrition/recipeDraft";
 import {
+  Ingredient_convert,
   Ingredient_fromFood,
+  Ingredient_grams,
   Ingredient_scale,
   Ingredient_setAmount,
+  Ingredient_swap,
   Ingredient_total,
   Recipe_batchGrams,
   Recipe_perServing,
@@ -530,6 +533,32 @@ describe("Nutrition versions, plans and saved meals", () => {
     const eaten = recipe.ingredients.find((item) => item.parts.length > 0)!;
     expect(Draft_update(recipe, eaten.id, (item) => Ingredient_scale(item, 3)).cookedGrams).to.equal(undefined);
     expect(Draft_update(recipe, eaten.id, (item) => Draft_rename(item, "x")).cookedGrams).to.equal(600);
+  });
+
+  it("counts the grams you type for every ingredient of the book", async () => {
+    const { data } = await seededStore();
+    const lines = Object.values(data.recipes).flatMap((recipe) => recipe.ingredients);
+    const inGrams = lines
+      .filter((line) => line.parts.length === 1 && line.parts[0].grams > 0)
+      .map((line) => Ingredient_convert(line, "g", data.foods[line.parts[0].foodId]))
+      .filter((line) => line != null);
+    expect(inGrams.length).to.be.greaterThan(300);
+    const typed = inGrams.map((line) => Ingredient_grams(Ingredient_setAmount(line, 120, "g", data.foods)));
+    expect(typed.filter((grams) => Math.abs(grams - 120) > 0.01)).to.eql([]);
+  });
+
+  it("lists a product apart from the food whose numbers it borrows", async () => {
+    const { data } = await seededStore();
+    const names = Object.values(data.recipes).map((recipe) => ({ recipeId: recipe.id, servings: 1 }));
+    const list = Grocery_build(data, names, GROCERY_DEFAULTS, undefined, NOON);
+    const found = list.items.map((item) => item.name);
+    expect(found).to.include.members(["lemongrass paste", "salsa", "grated ginger", "gochujang"]);
+  });
+
+  it("keeps an ingredient for sharing out of your numbers after a swap", async () => {
+    const { data } = await seededStore();
+    const shared = { ...Ingredient_fromFood("s", data.foods.banana, { grams: 50 }), sharing: true };
+    expect(Ingredient_swap(shared, data.foods.mango, { grams: 50 }).sharing).to.equal(true);
   });
 
   it("keeps your own recipe and foods when a shared recipe file comes in", async () => {

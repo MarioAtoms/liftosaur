@@ -38,6 +38,7 @@ test("a confirmation left behind doesn't come back later with its Undo", async (
   await expect(page.getByTestId("quick-title")).toHaveText("Logged");
   await page.getByTestId("nutrition-close").click();
   await page.getByTestId("footer-nutrition").click();
+  await skipSetup(page);
   await expect(page.getByTestId("protein-value")).toHaveText("42g");
   await expect(page.getByTestId("quick-title")).toHaveCount(0);
   expect(await savedLogs(page)).toHaveLength(1);

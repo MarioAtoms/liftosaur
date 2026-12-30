@@ -219,16 +219,24 @@ export function Ingredient_convert(ingredient: IIngredient, unit: string, food?:
   if (ingredient.amount == null || ingredient.unit == null) {
     return undefined;
   }
-  const amount = Amount_convert(ingredient.amount, ingredient.unit, unit, food);
+  // The recipe's own weight for this line beats a general weight for the food.
+  const counted =
+    Amount_kind(unit) === "weight" && Amount_kind(ingredient.unit) !== "weight" ? ownGrams(ingredient) : 0;
+  const amount =
+    counted > 0 ? Amount_convert(counted, "g", unit) : Amount_convert(ingredient.amount, ingredient.unit, unit, food);
   if (amount == null) {
     return undefined;
   }
   const next: IIngredient = { ...ingredient, amount, unit };
   if (ingredient.amountMax != null) {
-    next.amountMax = Amount_convert(ingredient.amountMax, ingredient.unit, unit, food);
+    next.amountMax = ingredient.amountMax * (amount / ingredient.amount);
   }
   next.text = Ingredient_describe(next);
   return next;
+}
+
+function ownGrams(ingredient: IIngredient): number {
+  return ingredient.parts.length === 1 && ingredient.parts[0].servings == null ? ingredient.parts[0].grams : 0;
 }
 
 export function Ingredient_grams(ingredient: IIngredient): number {
@@ -247,7 +255,9 @@ export function Ingredient_setAmount(
     const food = ingredient.parts.length === 1 ? foods[ingredient.parts[0].foodId] : undefined;
     const sameUnit = unit === ingredient.unit && ingredient.amount != null && ingredient.amount > 0;
     const grams = Amount_toGrams(amount, unit, food);
-    if (sameUnit) {
+    if (ownGrams(ingredient) > 0 && Amount_kind(unit) === "weight" && grams != null) {
+      next.parts = [{ ...ingredient.parts[0], grams }];
+    } else if (sameUnit) {
       next.parts = ingredient.parts.map((part) => scalePart(part, amount / (ingredient.amount as number)));
     } else if (grams != null) {
       const total = Ingredient_grams(ingredient);
@@ -285,6 +295,9 @@ export function Ingredient_swap(ingredient: IIngredient, food: IFood, portion: I
   }
   if (ingredient.optional) {
     next.optional = true;
+  }
+  if (ingredient.sharing) {
+    next.sharing = true;
   }
   next.text = Ingredient_describe(next);
   return next;

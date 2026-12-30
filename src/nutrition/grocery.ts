@@ -16,7 +16,13 @@ const DESCRIPTORS =
 
 const SINGULARS: Record<string, string> = { potatoes: "potato", tomatoes: "tomato", leaves: "leaf" };
 
+// The book counts these with the numbers of a similar food, but they are separate things to buy.
+const OWN_PRODUCTS = ["lemongrass", "salsa", "doubanjiang", "diced tomatoes", "cherry tomatoes", "brown sugar"];
+
 export function Grocery_key(ingredient: IIngredient): string {
+  if (OWN_PRODUCTS.some((product) => ingredient.name.toLowerCase().includes(product))) {
+    return `name:${baseName(ingredient.name)}`;
+  }
   const foodId = ingredient.parts.length === 1 ? ingredient.parts[0].foodId : undefined;
   return foodId != null ? `food:${foodId}` : `name:${baseName(ingredient.name)}`;
 }

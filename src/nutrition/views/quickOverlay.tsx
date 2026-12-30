@@ -163,7 +163,7 @@ function FirstWeight(props: { request: Extract<IQuickResult, { type: "needs-port
       title={Target_name(context, request)}
       start={Diary_lastPortion(data, request.kind, request.id)}
       sectionId={Diary_resolveSection(data.settings.sections, request.sectionId ?? own, Date.now())}
-      action="Log it and remember"
+      action={request.kind === "meal" ? "Log it and remember" : "Log it"}
       onSubmit={(choice) => Quick_runPortion(request, choice)}
       onClose={Quick_dismiss}
     />
