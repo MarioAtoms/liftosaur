@@ -21,8 +21,8 @@ import { Food_forPortion, Food_nameSuggestsDairy, Meal_forPortion } from "../../
 import { FoodForm_from, FoodForm_read, FoodForm_usesByWeight } from "../../src/nutrition/foodForm";
 import { EMPTY_RECIPE_FILTER, Search_recipes } from "../../src/nutrition/foodSearch";
 import { Off_readExport } from "../../src/nutrition/foodSources";
-import { Grocery_build, GROCERY_DEFAULTS } from "../../src/nutrition/grocery";
-import { GroceryEdit_add } from "../../src/nutrition/groceryEdit";
+import { Grocery_build, GROCERY_DEFAULTS, Grocery_toggleStaple } from "../../src/nutrition/grocery";
+import { GroceryEdit_add, GroceryEdit_change } from "../../src/nutrition/groceryEdit";
 import { INutritionLink } from "../../src/nutrition/links";
 import { Log_plan } from "../../src/nutrition/logging";
 import { Plan_eaten } from "../../src/nutrition/mealPlan";
@@ -54,7 +54,7 @@ import {
 import { Settings_merge } from "../../src/nutrition/settings";
 import { INutritionStore, Store_apply, Store_create } from "../../src/nutrition/store";
 import { Target_parse } from "../../src/nutrition/targets";
-import { ILogEntry, INutritionData } from "../../src/nutrition/types";
+import { IGroceryItem, IGroceryList, ILogEntry, INutritionData } from "../../src/nutrition/types";
 import { counter, food, memoryDb, seededStore } from "./utils/nutritionTestUtils";
 
 const NOON = new Date(2020, 0, 2, 12, 0).getTime();
@@ -570,6 +570,29 @@ describe("Nutrition versions, plans and saved meals", () => {
       Grocery_build(data, [{ recipeId: HUMMUS, servings: 1 }], GROCERY_DEFAULTS, undefined, NOON)
     ).items;
     expect(items.filter((item) => item.custom).map((item) => item.name)).to.eql(names.slice(0, 5));
+  });
+
+  it("keeps a renamed item apart from the same name typed again", async () => {
+    const { data } = await seededStore();
+    const wrap = (items: IGroceryItem[]): IGroceryList => ({ id: "current", updatedAt: NOON, items });
+    const first = GroceryEdit_add(undefined, "Milk", data.settings);
+    const renamed = GroceryEdit_change(wrap(first), first[0].key, { name: "Oat milk" });
+    const both = GroceryEdit_add(wrap(renamed), "Milk", data.settings);
+    const list = Grocery_build(data, [{ recipeId: HUMMUS, servings: 1 }], GROCERY_DEFAULTS, wrap(both), NOON);
+    expect(list.items.filter((item) => item.custom).map((item) => item.name)).to.eql(["Oat milk", "Milk"]);
+  });
+
+  it("keeps a staple you asked for on the list, and buys again what you had last week", async () => {
+    const { data } = await seededStore();
+    const source = [{ recipeId: HUMMUS, servings: 1 }];
+    const [first, second] = Grocery_build(data, source, GROCERY_DEFAULTS, undefined, NOON).items;
+    const own = { ...data, settings: Grocery_toggleStaple(first, data.settings) };
+    const list = Grocery_build(own, source, GROCERY_DEFAULTS, undefined, NOON);
+    expect(list.items.find((item) => item.key === first.key)?.have).to.equal(true);
+    const items = list.items.map((item) => ({ ...item, have: item.key === second.key }));
+    const again = Grocery_build(own, source, GROCERY_DEFAULTS, { ...list, items }, NOON).items;
+    expect(again.filter((item) => item.have)).to.eql([]);
+    expect(again.find((item) => item.key === second.key)?.quantities).to.eql(second.quantities);
   });
 
   it("lists a product apart from the food whose numbers it borrows", async () => {

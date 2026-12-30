@@ -1,5 +1,5 @@
 import { JSX, useState } from "react";
-import { Diary_copy, Diary_visibleSections } from "../diary";
+import { Diary_copy, Diary_sectionChoices } from "../diary";
 import { LocalDay_add, LocalDay_isValid } from "../localDay";
 import { ILogEntry } from "../types";
 import { useNutrition } from "./context";
@@ -26,7 +26,7 @@ export function CopyMealSheet(props: { name: string; entries: ILogEntry[]; onClo
           label="Meal"
           name="copy-meal-section"
           value={sectionId}
-          options={Diary_visibleSections(data.settings.sections).map((section) => [section.id, section.name])}
+          options={Diary_sectionChoices(data.settings.sections, sectionId)}
           onChange={setSectionId}
         />
         <Button

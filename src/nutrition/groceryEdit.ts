@@ -38,7 +38,9 @@ export function GroceryEdit_add(
   const items = list?.items ?? [];
   const existing = GroceryEdit_find(list, name);
   if (existing == null) {
-    return [...items, item];
+    const same = items.filter((row) => row.key === item.key || row.key.startsWith(`${item.key}#`)).length;
+    const key = same > 0 ? `${item.key}#${same}${Date.now().toString(36)}` : item.key;
+    return [...items, { ...item, id: key, key }];
   }
   const bought = existing.checked ? { quantities: [], notes: [], from: [] } : {};
   return GroceryEdit_change(list, existing.key, { have: false, checked: false, ...bought });

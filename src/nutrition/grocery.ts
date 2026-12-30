@@ -32,7 +32,8 @@ function baseName(name: string): string {
 }
 
 export function Grocery_fullName(name: string): string {
-  return Search_normalize(name)
+  const plain = Search_normalize(name);
+  return (plain === "" ? name.trim().toLowerCase() : plain)
     .split(" ")
     .filter((word) => word !== "" && !["and", "of", "for", "the"].includes(word))
     .map((word) => SINGULARS[word] ?? word.replace(/([^s])s$/, "$1"))
@@ -107,7 +108,7 @@ export function Grocery_build(
     items.set(item.key, { ...item, quantities: [...item.quantities], from: [...item.from], notes: [...item.notes] });
   }
   for (const item of items.values()) {
-    if (item.checked) {
+    if (item.checked || (item.have && !Grocery_isStaple(item, data.settings))) {
       bought.add(item.key);
     }
   }
@@ -144,13 +145,14 @@ function addIngredient(
     department: data.settings.itemDepartments[key] ?? line.department,
     ...empty,
   };
-  if (bought.delete(key)) {
-    Object.assign(item, empty);
+  const isBought = bought.delete(key);
+  if (isBought) {
+    Object.assign(item, { ...empty, have: false });
   }
   if (!item.from.includes(from)) {
     item.from.push(from);
   }
-  if (Grocery_isStaple(item, data.settings)) {
+  if ((known == null || isBought) && Grocery_isStaple(item, data.settings)) {
     item.have = true;
   }
   const quantity = lineQuantity(line, options);

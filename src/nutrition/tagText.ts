@@ -17,7 +17,7 @@ export function TagText_target(action: ITagAction | undefined, data: INutritionD
     return "Nothing assigned yet";
   }
   if (action.type === "repeat-last") {
-    return "Repeats the last meal";
+    return "Logs the last item again";
   }
   if (action.type === "copy-yesterday") {
     return "Copies yesterday's meals";

@@ -2,7 +2,7 @@ import { JSX, useDeferredValue, useState } from "react";
 import { EMPTY_RECIPE_FILTER, Search_recipeFacets, Search_recipes } from "../foodSearch";
 import { Diary_recent } from "../diary";
 import { Recipe_containsDairy } from "../foods";
-import { Recipe_forLogging, Recipe_perServing } from "../recipes";
+import { Recipe_forLogging, Recipe_perServing, Recipe_rootId } from "../recipes";
 import { SEED_DISCLAIMER } from "../seed";
 import { IRecipe, IRecipeFilter, IRecipeSort } from "../types";
 import { useNutrition } from "./context";
@@ -37,7 +37,10 @@ export function RecipesScreen(props: { favorites?: boolean }): JSX.Element {
   const sort = data.settings.recipeSort;
   const recentIds = Diary_recent(data)
     .filter((entry) => entry.kind === "recipe")
-    .map((entry) => entry.refId!);
+    .map((entry) => {
+      const recipe = data.recipes[entry.refId!];
+      return recipe != null ? Recipe_rootId(recipe) : entry.refId!;
+    });
   const recipes = Search_recipes(data, { ...filter, query: search }, sort, recentIds);
   const { mealTypes } = Search_recipeFacets(data);
   const change = (next: Partial<IRecipeFilter>): void => {

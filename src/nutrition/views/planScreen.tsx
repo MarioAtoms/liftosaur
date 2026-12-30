@@ -1,6 +1,6 @@
 import { JSX, useState } from "react";
 import { Amount_format, Amount_parse } from "../amounts";
-import { Diary_visibleSections } from "../diary";
+import { Diary_sectionChoices, Diary_visibleSections } from "../diary";
 import { LocalDay_add, LocalDay_label, LocalDay_of, LocalDay_range, LocalDay_startOfWeek } from "../localDay";
 import { Plan_addRotation, Plan_clear, Plan_forDay } from "../mealPlan";
 import { IPlannedMeal } from "../types";
@@ -113,7 +113,7 @@ function PlanSheet(props: { meal: IPlannedMeal; onClose: () => void }): JSX.Elem
             label="Meal"
             name="plan-section"
             value={meal.sectionId}
-            options={Diary_visibleSections(data.settings.sections).map((row) => [row.id, row.name])}
+            options={Diary_sectionChoices(data.settings.sections, meal.sectionId)}
             onChange={(sectionId) => setMeal({ ...meal, sectionId })}
           />
         </Row>

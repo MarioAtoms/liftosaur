@@ -15,7 +15,7 @@ function linkFor(action: ITagAction): IBuildLink {
 
 const READY: [string, IBuildLink][] = [
   ["Open Today", { type: "open", screen: "today" }],
-  ["Repeat the last meal", { type: "repeat-last" }],
+  ["Log the last item again", { type: "repeat-last" }],
   ["Copy yesterday", { type: "copy-yesterday" }],
   ["Favorite recipes", { type: "open", screen: "favorites" }],
   ["Grocery list", { type: "open", screen: "grocery" }],

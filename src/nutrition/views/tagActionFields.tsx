@@ -15,7 +15,7 @@ const CHOICES: [IChoice, string][] = [
   ["meal", "Log a usual"],
   ["recipe", "Log a recipe"],
   ["food", "Log a food"],
-  ["repeat-last", "Repeat the last meal"],
+  ["repeat-last", "Log the last item again"],
   ["copy-yesterday", "Copy yesterday"],
   ["open", "Open a screen"],
 ];

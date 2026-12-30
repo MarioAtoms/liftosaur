@@ -62,6 +62,8 @@ Web NFC works in Chrome on Android. Other browsers show a message and still give
 
 The tag holds only `?nutrition=tag&id=<id>`. You can change its meal in the app without writing it again. A tag that is switched off or deleted in the app logs nothing and says so. The app never makes a tag read-only.
 
+Chrome blocks vibration on a page that nobody has touched yet. A tap that opens the app can therefore log without a buzz. The banner still shows.
+
 ## Phone shortcuts
 
 A web app cannot make its own Android widget or Quick Settings tile. These tools can open a link for you. Copy the link from **More > Links and shortcuts** first. Menu names can change between versions.

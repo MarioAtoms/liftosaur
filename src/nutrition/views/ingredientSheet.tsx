@@ -91,7 +91,13 @@ export function IngredientSheet(props: {
         ) : (
           <NutrientGrid total={Ingredient_total(draft, data.foods)} />
         )}
-        <Button name="ingredient-save" kind="primary" wide onClick={() => props.onSave(draft)}>
+        <Button
+          name="ingredient-save"
+          kind="primary"
+          wide
+          disabled={draft.amount != null && !(amount != null && amount > 0)}
+          onClick={() => props.onSave(draft)}
+        >
           Use this
         </Button>
         <Row>

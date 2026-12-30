@@ -1,6 +1,6 @@
 import { JSX, useState } from "react";
 import { Portion_label } from "../amounts";
-import { Diary_changePortion, Diary_copy, Diary_refreshed } from "../diary";
+import { Diary_changePortion, Diary_copy, Diary_refreshed, Diary_sectionChoices } from "../diary";
 import { LocalDay_isValid } from "../localDay";
 import { Nutrients_clean, Nutrients_missing } from "../nutrients";
 import { Draft_fromEntry } from "../recipeDraft";
@@ -94,9 +94,7 @@ export function EntrySheet(props: { entry: ILogEntry; onClose: () => void }): JS
             label="Meal"
             name="entry-section"
             value={sectionId}
-            options={data.settings.sections
-              .filter((section) => !section.hidden || section.id === entry.sectionId)
-              .map((section) => [section.id, section.name])}
+            options={Diary_sectionChoices(data.settings.sections, entry.sectionId)}
             onChange={setSectionId}
           />
           <Field label="Day" name="entry-date" type="date" value={date} onText={setDate} />

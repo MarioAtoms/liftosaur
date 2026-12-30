@@ -50,6 +50,12 @@ export function Diary_visibleSections(sections: IMealSection[]): IMealSection[] 
   return sections.filter((section) => !section.hidden);
 }
 
+export function Diary_sectionChoices(sections: IMealSection[], current?: string): [string, string][] {
+  return sections
+    .filter((section) => !section.hidden || section.id === current)
+    .map((section) => [section.id, section.name]);
+}
+
 export function Diary_sectionAt(sections: IMealSection[], time: number): string {
   const visible = Diary_visibleSections(sections);
   const candidates = visible.length > 0 ? visible : sections;
@@ -344,8 +350,9 @@ export function Diary_recent(data: INutritionData, limit: number = 200): ILogEnt
   return recent;
 }
 
-export function Diary_latest(data: INutritionData): ILogEntry | undefined {
-  return Object.values(data.logs).reduce<ILogEntry | undefined>(
+export function Diary_latest(data: INutritionData, today: string): ILogEntry | undefined {
+  const past = Object.values(data.logs).filter((entry) => entry.date <= today);
+  return past.reduce<ILogEntry | undefined>(
     (latest, entry) => (latest == null || entry.at > latest.at ? entry : latest),
     undefined
   );

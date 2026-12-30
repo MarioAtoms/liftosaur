@@ -3,6 +3,7 @@ import {
   Diary_copy,
   Diary_lastPortion,
   Diary_recent,
+  Diary_refreshed,
   Diary_total,
   Diary_visibleSections,
   Food_usualPortion,
@@ -13,7 +14,7 @@ import { Log_time } from "../logging";
 import { Food_defaultPortion, Food_forPortion, Meal_quickPortion } from "../foods";
 import { Portion_label } from "../amounts";
 import { Recipe_displayName } from "../recipes";
-import { IFood, ILogEntry, INutritionTotal, IPortion, ITargetKind } from "../types";
+import { IFood, ILogEntry, INutritionTotal, IPortion, IRecipe, ITargetKind } from "../types";
 import { BarcodeSheet } from "./barcodeSheet";
 import { useNutrition } from "./context";
 import { IconBarcode, IconPlus } from "./icons";
@@ -37,6 +38,7 @@ const TABS: [IAddTab, string][] = [
 interface IRow {
   kind: ITargetKind;
   id: string;
+  recipe?: IRecipe;
   name: string;
   detail: string;
   total?: INutritionTotal;
@@ -69,10 +71,12 @@ export function AddScreen(props: { date: string; sectionId: string }): JSX.Eleme
     if (row.imported != null && !(await save([{ store: "foods", key: row.id, value: row.imported }]))) {
       return;
     }
-    flow.choose({ kind: row.kind, id: row.id }, row.portion);
+    flow.choose({ kind: row.kind, id: row.id, recipe: row.recipe }, row.portion);
   };
   const oneTap = (row: IRow): Promise<void> =>
-    row.imported != null || row.copyOf != null ? open(row) : flow.log({ kind: row.kind, id: row.id }, row.portion);
+    row.imported != null || row.copyOf != null
+      ? open(row)
+      : flow.log({ kind: row.kind, id: row.id, recipe: row.recipe }, row.portion);
   const empty = recents.length + meals.length + recipes.length + foods.length === 0;
   return (
     <div className="pb-8">
@@ -169,9 +173,10 @@ function useResults(query: string, tab: IAddTab): Record<"recents" | "meals" | "
       .map((entry) => ({
         kind: entry.kind as ITargetKind,
         id: entry.refId!,
+        recipe: entry.kind === "recipe" ? data.recipes[entry.refId!] : undefined,
         name: entry.name,
         detail: Portion_label(entry.portion),
-        total: entry,
+        total: Diary_refreshed(entry, data) ?? entry,
         portion: entry.portion,
         copyOf: entry.adjusted ? entry : undefined,
       })),

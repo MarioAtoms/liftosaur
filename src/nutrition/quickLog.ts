@@ -2,6 +2,7 @@ import {
   Diary_build,
   Diary_copy,
   Diary_latest,
+  Diary_resolveSection,
   Diary_riceWarning,
   Diary_sum,
   Diary_yesterday,
@@ -215,13 +216,14 @@ async function saveOnce(
 }
 
 function repeatLast(data: INutritionData, context: IQuickContext, via: ILogEntry["via"]): Promise<IQuickResult> {
-  const last = Diary_latest(data);
+  const now = context.now();
+  const last = Diary_latest(data, LocalDay_of(now));
   if (last == null) {
     return Promise.resolve({ type: "message", title: "Nothing logged", detail: "There is no earlier meal to repeat." });
   }
-  const now = context.now();
   const [entry] = Diary_copy([last], LocalDay_of(now), context.newId, now);
-  return saveOnce([{ ...entry, via }], last.name, context, "repeat-last", now);
+  const sectionId = Diary_resolveSection(data.settings.sections, undefined, now);
+  return saveOnce([{ ...entry, sectionId, via }], last.name, context, "repeat-last", now);
 }
 
 function copyYesterday(data: INutritionData, context: IQuickContext): Promise<IQuickResult> {
