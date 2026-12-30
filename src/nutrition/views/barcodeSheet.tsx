@@ -16,7 +16,7 @@ function createDetector(): IDetector | undefined {
 }
 
 export function BarcodeSheet(props: { onFood: (food: IFood) => void; onClose: () => void }): JSX.Element {
-  const { data, save, store } = useNutrition();
+  const { data, go, save, store } = useNutrition();
   const [code, setCode] = useState("");
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,7 @@ export function BarcodeSheet(props: { onFood: (food: IFood) => void; onClose: ()
       if (food != null) {
         await keep(food);
       } else {
-        setMessage("Open Food Facts doesn't have this barcode, or has no nutrition for it. Add it as a new food.");
+        setMessage("Open Food Facts doesn't have this barcode, or has no nutrition for it.");
       }
     } catch (error) {
       setMessage(`The lookup didn't work. ${error instanceof Error ? error.message : ""}`);
@@ -119,6 +119,9 @@ export function BarcodeSheet(props: { onFood: (food: IFood) => void; onClose: ()
             <p className="text-xs text-text-secondary">
               This sends only the barcode number to {OPEN_FOOD_FACTS_CREDIT}. The result is saved on this device.
             </p>
+            <Button name="barcode-new-food" wide onClick={() => go({ name: "food-edit", barcode: missing })}>
+              Add it as a new food
+            </Button>
           </>
         )}
       </Stack>

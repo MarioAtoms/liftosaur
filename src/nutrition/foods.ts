@@ -1,5 +1,6 @@
 import { Nutrients_scale, Nutrients_sum, Nutrients_total } from "./nutrients";
-import { IFood, IMealItem, INutritionData, INutritionTotal, IPortion, IRecipe, ISavedMeal } from "./types";
+import { Seed_foods, Seed_meals } from "./seed";
+import { IFood, IMealItem, INutrients, INutritionData, INutritionTotal, IPortion, IRecipe, ISavedMeal } from "./types";
 import { Recipe_forLogging, Recipe_forPortion } from "./recipes";
 
 const DAIRY =
@@ -48,15 +49,15 @@ function Food_factor(food: IFood, portion: IPortion): number | undefined {
   if (portion.grams != null) {
     return portion.grams / 100;
   }
-  const grams = food.servingGrams ?? food.portions?.[0]?.grams ?? 100;
-  return ((portion.servings ?? 1) * grams) / 100;
+  const grams = food.servingGrams ?? food.portions?.[0]?.grams ?? food.gramsPerItem;
+  return grams != null ? ((portion.servings ?? 1) * grams) / 100 : undefined;
 }
 
 export function Food_defaultPortion(food: IFood): IPortion {
   if (food.per === "serving") {
     return { servings: 1 };
   }
-  return { grams: food.servingGrams ?? food.portions?.[0]?.grams ?? 100 };
+  return { grams: food.servingGrams ?? food.portions?.[0]?.grams ?? food.gramsPerItem ?? 100 };
 }
 
 export function MealItem_total(item: IMealItem, data: INutritionData): INutritionTotal {
@@ -86,6 +87,21 @@ export function Meal_needsWeight(meal: ISavedMeal): boolean {
   return meal.items.some((item) => item.kind === "food" && item.grams == null && item.servings == null);
 }
 
+// The book rounds a usual's total, so its numbers stop counting once an item or a food in it is changed.
+export function Meal_override(meal: ISavedMeal, data: INutritionData): INutrients | undefined {
+  const original = Seed_meals().find((row) => row.id === meal.id);
+  if (meal.override == null || JSON.stringify(original?.override) !== JSON.stringify(meal.override)) {
+    return meal.override;
+  }
+  const foods = new Map(Seed_foods().map((food) => [food.id, food]));
+  const sameFoods = meal.items.every(
+    (item) =>
+      item.kind === "food" &&
+      JSON.stringify(foods.get(item.id)?.nutrients) === JSON.stringify(data.foods[item.id]?.nutrients)
+  );
+  return sameFoods && JSON.stringify(original?.items) === JSON.stringify(meal.items) ? meal.override : undefined;
+}
+
 export function Meal_forPortion(meal: ISavedMeal, portion: IPortion, data: INutritionData): INutritionTotal {
   if (Meal_needsWeight(meal)) {
     const items = meal.items.map((item) =>
@@ -95,10 +111,9 @@ export function Meal_forPortion(meal: ISavedMeal, portion: IPortion, data: INutr
     );
     return Nutrients_sum(items.map((item) => MealItem_total(item, data)));
   }
+  const override = Meal_override(meal, data);
   const whole =
-    meal.override != null
-      ? Nutrients_total(meal.override)
-      : Nutrients_sum(meal.items.map((item) => MealItem_total(item, data)));
+    override != null ? Nutrients_total(override) : Nutrients_sum(meal.items.map((item) => MealItem_total(item, data)));
   const factor = portion.servings ?? 1;
   return { nutrients: Nutrients_scale(whole.nutrients, factor), unknown: whole.unknown };
 }

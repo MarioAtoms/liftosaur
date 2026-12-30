@@ -4,6 +4,7 @@ import { useNutrition } from "./context";
 import { ScheduleFields } from "./scheduleFields";
 import { TargetFields } from "./targetFields";
 import { Button, Heading, Stack, Toggle } from "./ui";
+import { useUnsaved } from "./unsaved";
 
 export function SetupScreen(props: { onDone: () => void }): JSX.Element {
   const { data, host, saveSettings } = useNutrition();
@@ -12,8 +13,11 @@ export function SetupScreen(props: { onDone: () => void }): JSX.Element {
     schedule: data.settings.schedule,
     dairyFreeFirst: data.settings.dairyFreeFirst,
   }));
+  const [start] = useState(draft);
+  const saved = useUnsaved(JSON.stringify(draft) !== JSON.stringify(start));
   const finish = async (change: Partial<INutritionSettings>): Promise<void> => {
     if (await saveSettings({ ...change, setupDone: true })) {
+      saved();
       props.onDone();
     }
   };

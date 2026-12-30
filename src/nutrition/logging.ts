@@ -40,7 +40,7 @@ export function Log_rememberPortion(
   name?: string
 ): INutritionWrite[] {
   if (kind === "recipe" && data.recipes[id] != null) {
-    return [{ store: "recipes", key: id, value: { ...data.recipes[id], lastPortion: portion } }];
+    return [{ store: "recipes", key: id, value: { ...data.recipes[id], lastPortion: portion }, keepStamp: true }];
   }
   const meal = kind === "meal" ? data.meals[id] : undefined;
   if (meal == null) {
@@ -54,7 +54,7 @@ export function Log_rememberPortion(
       value.portions = [...others, { name, grams: portion.grams }];
     }
   }
-  return [{ store: "meals", key: id, value }];
+  return [{ store: "meals", key: id, value, keepStamp: true }];
 }
 
 export function Log_time(date: string, now: number): number {

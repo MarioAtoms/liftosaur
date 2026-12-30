@@ -1,10 +1,12 @@
 import { Component, JSX, lazy, ReactNode, Suspense, useSyncExternalStore } from "react";
 import {
   NutritionLaunch_capture,
+  NutritionLaunch_failed,
+  NutritionLaunch_hasPending,
   NutritionLaunch_holdsModals,
   NutritionLaunch_isAvailable,
-  NutritionLaunch_keepForReload,
-  NutritionLaunch_releaseModals,
+  NutritionLaunch_retry,
+  NutritionLaunch_setFailed,
   NutritionLaunch_subscribe,
 } from "./launch";
 import type { IHistoryRecord } from "../types";
@@ -16,16 +18,22 @@ const HomeCard = lazy(() => import("./views/homeCard"));
 const Nudge = lazy(() => import("./views/workoutNudge"));
 
 export function NutritionEntry_start(href: string): void {
-  const link = NutritionLaunch_capture(href);
-  if (link == null) {
+  if (!NutritionLaunch_isAvailable()) {
     return;
   }
-  import("./boot")
-    .then((boot) => boot.Boot_run(link))
-    .catch(() => {
-      NutritionLaunch_keepForReload(href);
-      NutritionLaunch_releaseModals();
-    });
+  run(href);
+  window.addEventListener("hashchange", () => run(window.location.href));
+}
+
+function run(href: string): void {
+  const link = NutritionLaunch_capture(href);
+  if (link != null) {
+    import("./boot").then((boot) => boot.Boot_run(link)).catch(() => NutritionLaunch_setFailed(href));
+  }
+}
+
+export function useNutritionPending(): boolean {
+  return useSyncExternalStore(NutritionLaunch_subscribe, NutritionLaunch_hasPending, NutritionLaunch_hasPending);
 }
 
 export function useNutritionHoldsModals(): boolean {
@@ -50,11 +58,7 @@ function LoadFailed(props: { onClose: () => void }): JSX.Element {
       <p className="font-semibold">Nutrition didn&apos;t load, so nothing was logged.</p>
       <p className="mt-1 text-sm">Reload the app. If you are offline, connect once so your phone can keep a copy.</p>
       <div className="mt-4 flex gap-4">
-        <button
-          type="button"
-          className="min-h-12 font-semibold text-text-purple"
-          onClick={() => window.location.reload()}
-        >
+        <button type="button" className="min-h-12 font-semibold text-text-purple" onClick={NutritionLaunch_retry}>
           Reload
         </button>
         <button type="button" className="min-h-12 font-semibold text-text-purple" onClick={props.onClose}>
@@ -66,8 +70,16 @@ function LoadFailed(props: { onClose: () => void }): JSX.Element {
 }
 
 export function NutritionScreen(props: { host: INutritionHost }): JSX.Element {
+  const failed = useSyncExternalStore(NutritionLaunch_subscribe, NutritionLaunch_failed, NutritionLaunch_failed);
+  const close = (): void => {
+    NutritionLaunch_setFailed(undefined);
+    props.host.close();
+  };
+  if (failed) {
+    return <LoadFailed onClose={close} />;
+  }
   return (
-    <LoadBoundary fallback={<LoadFailed onClose={props.host.close} />}>
+    <LoadBoundary fallback={<LoadFailed onClose={close} />}>
       <Suspense
         fallback={
           <p className="p-6 text-text-secondary" role="status">

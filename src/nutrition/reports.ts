@@ -24,8 +24,8 @@ export interface INutritionReport {
   proteinDays: number;
   calorieDays: number;
   workoutDays: number;
-  trainingAverages: INutrients;
-  otherAverages: INutrients;
+  trainingAverages: INutritionTotal;
+  otherAverages: INutritionTotal;
 }
 
 function average(days: IDayReport[]): INutrients {
@@ -37,6 +37,14 @@ function average(days: IDayReport[]): INutrients {
     }
   }
   return result;
+}
+
+function incompleteIn(days: IDayReport[]): INutrientKey[] {
+  return NUTRIENT_KEYS.filter((key) => days.some((day) => day.total.unknown.includes(key)));
+}
+
+function averageTotal(days: IDayReport[]): INutritionTotal {
+  return { nutrients: average(days), unknown: incompleteIn(days) };
 }
 
 export function Report_build(data: INutritionData, from: string, to: string, workouts: Set<string>): INutritionReport {
@@ -63,12 +71,12 @@ export function Report_build(data: INutritionData, from: string, to: string, wor
     loggedDays: days.filter((day) => day.logged).length,
     countedDays: counted.length,
     averages: average(counted),
-    incomplete: NUTRIENT_KEYS.filter((key) => counted.some((day) => day.total.unknown.includes(key))),
+    incomplete: incompleteIn(counted),
     proteinDays: counted.filter((day) => day.protein === "in").length,
     calorieDays: counted.filter((day) => day.calories === "in").length,
     workoutDays: days.filter((day) => day.worked).length,
-    trainingAverages: average(counted.filter((day) => day.worked)),
-    otherAverages: average(counted.filter((day) => !day.worked)),
+    trainingAverages: averageTotal(counted.filter((day) => day.worked)),
+    otherAverages: averageTotal(counted.filter((day) => !day.worked)),
   };
 }
 

@@ -1,6 +1,7 @@
 import { JSX, useState } from "react";
 import { Backup_planMerge, Backup_planReplace, Backup_wantsSettings, IBackupTable, INutritionBackup } from "../backup";
 import { useNutrition } from "./context";
+import { Problems } from "./problems";
 import { Button, Notice, Sheet, Stack, Toggle } from "./ui";
 
 const LABELS: Record<IBackupTable, string> = {
@@ -16,6 +17,7 @@ const LABELS: Record<IBackupTable, string> = {
 
 export function ImportPreview(props: {
   backup: INutritionBackup;
+  skipped: string[];
   onBackup: () => Promise<void>;
   onClose: () => void;
 }): JSX.Element {
@@ -64,6 +66,7 @@ export function ImportPreview(props: {
             </div>
           ))}
         </dl>
+        <Problems problems={props.skipped} />
         {rows.length === 0 && <p className="text-sm">There is nothing in this file to import.</p>}
         {!replacing ? (
           <>

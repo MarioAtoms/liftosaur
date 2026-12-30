@@ -11,7 +11,7 @@ import { Button, Field, Notice, Sheet, Stack, Toggle } from "./ui";
 type IWriting = { state: "idle" | "waiting" } | { state: "done" | "failed"; text: string };
 
 export function TagSheet(props: { tag: INfcTag; isNew: boolean; onClose: () => void }): JSX.Element {
-  const { save, notify } = useNutrition();
+  const { save, notify, store: nutrition } = useNutrition();
   const [tag, setTag] = useState(props.tag);
   const [saved, setSaved] = useState(!props.isNew);
   const [writing, setWriting] = useState<IWriting>({ state: "idle" });
@@ -37,7 +37,13 @@ export function TagSheet(props: { tag: INfcTag; isNew: boolean; onClose: () => v
       setWriting({ state: "failed", text: result.error.message });
       return;
     }
-    await store({ ...tag, writtenAt: Date.now() });
+    const writtenAt = Date.now();
+    const current = nutrition.get()?.tags[tag.id];
+    if (current == null || current.deletedAt != null) {
+      return;
+    }
+    await save([{ store: "tags", key: tag.id, value: { ...current, writtenAt } }]);
+    setTag((shown) => ({ ...shown, writtenAt }));
     const text = result.data.verified
       ? "The tag is written, and it read back correctly."
       : "The tag is written. I couldn't read it back, so use Read a tag to check it.";

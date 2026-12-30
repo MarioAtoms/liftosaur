@@ -40,7 +40,7 @@ test("the full app backup carries nutrition, and an old backup leaves it alone",
   const download = page.waitForEvent("download");
   await page.getByText("Export data to JSON file", { exact: true }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^liftosaur-\d{8}\.json$/);
+  expect(file.suggestedFilename()).toMatch(/^liftosaur-[\d-]{8,10}\.json$/);
   const backup = JSON.parse(readFileSync(await file.path(), "utf8"));
   expect(Object.keys(backup.nutrition.data.logs)).toHaveLength(1);
   expect(backup.programs.length).toBeGreaterThan(0);

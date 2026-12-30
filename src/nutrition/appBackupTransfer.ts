@@ -3,13 +3,23 @@ import { Session_store } from "./session";
 import { INutritionStore } from "./store";
 
 export type ITransferPlan =
-  | { success: true; logs: number; apply: () => Promise<void> }
+  | { success: true; logs: number; skipped: number; apply: () => Promise<void> }
   | { success: false; errors: string[] };
+
+const OPEN_LIMIT_MS = 8000;
+
+function inTime<T>(work: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("The food log took too long to open")), OPEN_LIMIT_MS);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
 
 export async function Transfer_export(store: INutritionStore = Session_store()): Promise<object> {
   const now = Date.now();
-  await store.updateSettings({ lastBackupAt: now });
-  return Backup_export(await store.open(), now);
+  const backup = Backup_export(await inTime(store.open()), now);
+  store.updateSettings({ lastBackupAt: now }).catch(() => undefined);
+  return backup;
 }
 
 export async function Transfer_plan(
@@ -24,6 +34,7 @@ export async function Transfer_plan(
   return {
     success: true,
     logs: plan.counts.logs.added + plan.counts.logs.updated,
+    skipped: read.skipped.length,
     apply: async () => {
       await store.commit(plan.writes, { keepStamps: true });
     },

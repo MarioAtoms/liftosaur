@@ -93,7 +93,8 @@ async function runTag(data: INutritionData, id: string, context: IQuickContext):
     return { type: "message", title: "Nothing logged", detail: problem, tagId: id };
   }
   const action = tag.action!;
-  await context.store.commit([{ store: "tags", key: id, value: { ...tag, lastUsedAt: context.now() } }]);
+  const used = { ...tag, lastUsedAt: context.now() };
+  await context.store.commit([{ store: "tags", key: id, value: used, keepStamp: true }]);
   if (action.type === "open") {
     return { type: "open", screen: action.screen };
   }

@@ -1,7 +1,14 @@
 import { JSX, useState } from "react";
 import { Amount_parse, Portion_label } from "../amounts";
 import { Diary_entriesFor, Diary_refreshed, Diary_visibleSections } from "../diary";
-import { MealItem_name, MealItem_total, Meal_forPortion, Meal_needsWeight, Meal_quickPortion } from "../foods";
+import {
+  MealItem_name,
+  MealItem_total,
+  Meal_forPortion,
+  Meal_needsWeight,
+  Meal_override,
+  Meal_quickPortion,
+} from "../foods";
 import { Link_build } from "../links";
 import { NutrientForm_read, NutrientForm_text } from "../nutrientForm";
 import { Session_base } from "../session";
@@ -26,6 +33,7 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
   const [meal, setMeal] = useState<ISavedMeal>(() => existing ?? emptyMeal(newId(), Object.keys(data.meals).length));
   const [form, setForm] = useState(() => NutrientForm_text(meal.override ?? {}));
   const [adding, setAdding] = useState<"food" | "recipe">();
+  const [keys, setKeys] = useState(() => meal.items.map(() => newId()));
   const snapshot = JSON.stringify([meal, form]);
   const [start] = useState(snapshot);
   const saved = useUnsaved(snapshot !== start);
@@ -33,7 +41,7 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
     return <Empty>This usual was deleted.</Empty>;
   }
   const change = (next: Partial<ISavedMeal>): void => setMeal({ ...meal, ...next });
-  const manual = meal.override != null;
+  const manual = Meal_override(meal, data) != null;
   const weighed = Meal_needsWeight(meal);
   const ready: ISavedMeal = {
     ...meal,
@@ -48,6 +56,7 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
     }
   };
   const add = (item: IMealItem): void => {
+    setKeys([...keys, newId()]);
     change({ items: [...meal.items, item] });
     setAdding(undefined);
   };
@@ -80,10 +89,13 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
       <ul>
         {meal.items.map((item, index) => (
           <ItemRow
-            key={index}
+            key={keys[index]}
             item={item}
             onChange={(next) => change({ items: meal.items.map((row, i) => (i === index ? next : row)) })}
-            onRemove={() => change({ items: meal.items.filter((_, i) => i !== index) })}
+            onRemove={() => {
+              setKeys(keys.filter((_, i) => i !== index));
+              change({ items: meal.items.filter((_, i) => i !== index) });
+            }}
           />
         ))}
       </ul>
@@ -102,6 +114,7 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
           <Toggle
             name="meal-override"
             label="Set the numbers by hand"
+            hint={manual ? "Changing what's in it doesn't change these numbers." : undefined}
             checked={manual}
             onChange={(on) => {
               const total = Meal_forPortion({ ...meal, override: undefined }, { servings: 1 }, data);

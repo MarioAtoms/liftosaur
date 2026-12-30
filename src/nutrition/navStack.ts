@@ -16,7 +16,7 @@ export type IRoute =
   | { name: "nfc" }
   | { name: "links" }
   | { name: "foods" }
-  | { name: "food-edit"; id?: string }
+  | { name: "food-edit"; id?: string; barcode?: string }
   | { name: "usuals" }
   | { name: "meal-edit"; id?: string }
   | { name: "backup" }

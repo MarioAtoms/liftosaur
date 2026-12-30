@@ -338,4 +338,5 @@ export interface INutritionWrite {
   store: INutritionStoreName;
   key: string;
   value: unknown;
+  keepStamp?: boolean;
 }

@@ -235,7 +235,7 @@ describe("Nutrition reports", () => {
     expect(report.averages.protein).to.equal(undefined);
     expect(report.loggedDays).to.equal(3);
     expect(report.countedDays).to.equal(2);
-    expect(report.trainingAverages.calories).to.equal(300);
+    expect(report.trainingAverages.nutrients.calories).to.equal(300);
     expect(Diary_day(store.get()!.logs, "2026-01-13")).to.eql([]);
   });
 

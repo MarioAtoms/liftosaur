@@ -14,7 +14,7 @@ import { Button, Heading, Notice, Stack } from "./ui";
 export function BackupScreen(): JSX.Element {
   const { data, host, saveSettings } = useNutrition();
   const [errors, setErrors] = useState<string[]>([]);
-  const [backup, setBackup] = useState<INutritionBackup>();
+  const [read, setRead] = useState<{ backup: INutritionBackup; skipped: string[] }>();
   const [csv, setCsv] = useState<{ type: "logs" | "foods"; text: string }>();
   const today = LocalDay_of(Date.now());
   const stamp = today.replace(/-/g, "");
@@ -37,7 +37,7 @@ export function BackupScreen(): JSX.Element {
   };
   const readBackup = (text: string): void => {
     const result = Backup_read(text);
-    setBackup(result.success ? result.backup : undefined);
+    setRead(result.success ? result : undefined);
     setErrors(result.success ? [] : result.errors);
   };
   return (
@@ -103,7 +103,7 @@ export function BackupScreen(): JSX.Element {
         )}
       </Stack>
       <StoragePermission />
-      {backup != null && <ImportPreview backup={backup} onBackup={saveBackup} onClose={() => setBackup(undefined)} />}
+      {read != null && <ImportPreview {...read} onBackup={saveBackup} onClose={() => setRead(undefined)} />}
       {csv?.type === "logs" && <CsvLogImport text={csv.text} onClose={() => setCsv(undefined)} />}
       {csv?.type === "foods" && <CsvFoodImport text={csv.text} onClose={() => setCsv(undefined)} />}
     </div>

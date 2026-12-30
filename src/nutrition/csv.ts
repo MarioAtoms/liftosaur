@@ -3,7 +3,6 @@ import { CSV_toString } from "../utils/csv";
 import { Amount_plainNumber } from "./amounts";
 import { Food_nameSuggestsDairy } from "./foods";
 import { LocalDay_isValid } from "./localDay";
-import { Nutrients_missing } from "./nutrients";
 import { IFood, ILogEntry, IMealSection, INutrientKey, INutrients, ITargetKind, NUTRIENT_KEYS } from "./types";
 
 export const NUTRIENT_COLUMNS: Record<INutrientKey, string> = {
@@ -31,7 +30,7 @@ function round(value: number | undefined): number | null {
 
 export function Csv_exportLogs(entries: ILogEntry[], sections: IMealSection[]): string {
   const names = new Map(sections.map((section) => [section.id, section.name]));
-  const header = [...LOG_COLUMNS, ...NUTRIENT_KEYS.map((key) => NUTRIENT_COLUMNS[key]), "estimated"];
+  const header = [...LOG_COLUMNS, ...NUTRIENT_KEYS.map((key) => NUTRIENT_COLUMNS[key]), "estimated", "incomplete"];
   const rows = [...entries]
     .sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at))
     .map((entry) => [
@@ -46,6 +45,7 @@ export function Csv_exportLogs(entries: ILogEntry[], sections: IMealSection[]): 
       round(entry.portion.grams),
       ...NUTRIENT_KEYS.map((key) => round(entry.nutrients[key])),
       entry.estimated ? "yes" : "no",
+      entry.unknown.map((key) => NUTRIENT_COLUMNS[key]).join(" "),
     ]);
   return CSV_toString([header, ...rows]);
 }
@@ -112,10 +112,12 @@ function logFromRow(row: Record<string, string>, sections: IMealSection[], newId
       nutrients[key] = value;
     }
   }
+  const partly = (row.incomplete ?? "").split(" ");
   const section = sections.find(
     (candidate) => candidate.name.toLowerCase() === (row.meal ?? "").toLowerCase() || candidate.id === row.meal
   );
-  const grams = readNumber(row.grams);
+  const grams = readNumber(row.grams) || undefined;
+  const servings = readNumber(row.servings) || 1;
   const kinds: ITargetKind[] = ["food", "recipe", "meal"];
   const kind = kinds.find((candidate) => candidate === row.kind);
   const at = Date.parse(row.time ?? "");
@@ -126,9 +128,9 @@ function logFromRow(row: Record<string, string>, sections: IMealSection[], newId
     sectionId: section?.id ?? sections[0]?.id ?? "other",
     kind: kind ?? "quick",
     name: row.name,
-    portion: grams != null ? { grams } : { servings: readNumber(row.servings) ?? 1 },
+    portion: grams != null ? { grams } : { servings },
     nutrients,
-    unknown: Nutrients_missing(nutrients),
+    unknown: NUTRIENT_KEYS.filter((key) => nutrients[key] == null || partly.includes(NUTRIENT_COLUMNS[key])),
     estimated: row.estimated === "yes",
     via: "import",
   };

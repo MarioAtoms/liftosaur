@@ -28,7 +28,10 @@ interface IProps {
 
 export function PortionSheet(props: IProps): JSX.Element {
   const { data } = useNutrition();
-  const units = useMemo(() => PortionText_units(data, props.kind, props.id), [data, props.kind, props.id]);
+  const units = useMemo(
+    () => PortionText_units(data, props.kind, props.id, props.recipe),
+    [data, props.kind, props.id, props.recipe]
+  );
   const [amount, setAmount] = useState(() => PortionText_start(units, props.start));
   const [sectionId, setSectionId] = useState(props.sectionId);
   const [saveAs, setSaveAs] = useState("");

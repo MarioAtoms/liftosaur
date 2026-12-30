@@ -3,7 +3,7 @@ import { LocalDay_isValid } from "./localDay";
 import { Nutrients_known } from "./nutrients";
 import { Report_build } from "./reports";
 import { Seed_meta } from "./seed";
-import { Settings_merge } from "./settings";
+import { Settings_defaults, Settings_merge } from "./settings";
 import { INutritionData, INutritionSettings, INutritionWrite, IRecipe, NUTRIENT_KEYS } from "./types";
 
 export const BACKUP_FORMAT = "strength-and-honor-nutrition";
@@ -179,7 +179,9 @@ function hasOwnKey(table: IBackupTable, key: string, row: IRow): boolean {
   return key !== "__proto__" && (table === "days" ? row.date === key : row.id === key);
 }
 
-export type IBackupRead = { success: true; backup: INutritionBackup } | { success: false; errors: string[] };
+export type IBackupRead =
+  | { success: true; backup: INutritionBackup; skipped: string[] }
+  | { success: false; errors: string[] };
 
 export function Backup_read(text: string): IBackupRead {
   let json: unknown;
@@ -202,7 +204,10 @@ export function Backup_validate(json: unknown): IBackupRead {
     const foods = isRow(json.foods) ? json.foods : {};
     const data = { recipes: { [json.recipe.id as string]: json.recipe }, foods };
     const read = Backup_validate({ format: BACKUP_FORMAT, schemaVersion: json.schemaVersion, exportedAt: "", data });
-    return read.success ? { success: true, backup: { ...read.backup, single: true } } : read;
+    if (!read.success || read.skipped.length > 0) {
+      return { success: false, errors: read.success ? read.skipped : read.errors };
+    }
+    return { ...read, backup: { ...read.backup, single: true } };
   }
   if (json.format !== BACKUP_FORMAT || !isRow(json.data)) {
     return { success: false, errors: ["This file isn't a nutrition backup or a recipe from this app."] };
@@ -210,11 +215,24 @@ export function Backup_validate(json: unknown): IBackupRead {
   if (typeof json.schemaVersion !== "number" || json.schemaVersion > BACKUP_VERSION) {
     return { success: false, errors: ["This backup comes from a newer version of the app. Update the app first."] };
   }
-  const errors = TABLES.flatMap((table) => tableErrors(table, (json.data as IRow)[table]));
-  if (errors.length > 0) {
-    return { success: false, errors: errors.slice(0, 8) };
+  const tables = json.data;
+  const skipped = TABLES.flatMap((table) => tableErrors(table, tables[table]));
+  const present = TABLES.filter((table) => tables[table] != null);
+  const usable = Object.fromEntries(present.map((table) => [table, usableRows(table, tables[table])]));
+  if (skipped.length > 0 && Object.values(usable).every((rows) => Object.keys(rows).length === 0)) {
+    return { success: false, errors: skipped.slice(0, 8) };
   }
-  return { success: true, backup: json as unknown as INutritionBackup };
+  const data = { ...tables, ...usable };
+  return { success: true, backup: { ...json, data } as unknown as INutritionBackup, skipped };
+}
+
+function isUsable(table: IBackupTable, key: string, row: unknown): boolean {
+  return isRow(row) && hasOwnKey(table, key, row) && CHECKS[table](row);
+}
+
+function usableRows(table: IBackupTable, value: unknown): IRow {
+  const rows = isRow(value) ? Object.entries(value) : [];
+  return Object.fromEntries(rows.filter(([key, row]) => isUsable(table, key, row)));
 }
 
 function tableErrors(table: IBackupTable, value: unknown): string[] {
@@ -225,7 +243,7 @@ function tableErrors(table: IBackupTable, value: unknown): string[] {
     return [`"${table}" isn't a list the app can read.`];
   }
   return Object.entries(value)
-    .filter(([key, row]) => !isRow(row) || !hasOwnKey(table, key, row) || !CHECKS[table](row))
+    .filter(([key, row]) => !isUsable(table, key, row))
     .map(([key]) => `"${table}" has an entry the app can't read: ${key.slice(0, 60)}`);
 }
 
@@ -245,24 +263,70 @@ function stamp(row: unknown): number {
   return Math.max(updatedAt ?? 0, deletedAt ?? 0);
 }
 
-export function Backup_wantsSettings(current: INutritionData, backup: INutritionBackup): boolean {
-  const hasTargets = Object.values(current.settings.targets).some((targets) =>
-    Object.values(targets).some(Target_isSet)
+const OWN_PLACE: (keyof INutritionSettings)[] = [
+  "setupDone",
+  "updatedAt",
+  "lastBackupAt",
+  "backupSnoozedAt",
+  "recipeFilter",
+  "recipeSort",
+];
+
+function comparable(settings: INutritionSettings): string {
+  const keys = (Object.keys(Settings_defaults()) as (keyof INutritionSettings)[]).filter(
+    (key) => !OWN_PLACE.includes(key)
   );
-  return backup.data.settings != null && !hasTargets;
+  return JSON.stringify(keys.map((key) => settings[key]));
+}
+
+function hasTargets(settings: INutritionSettings): boolean {
+  return Object.values(settings.targets).some((targets) => Object.values(targets).some(Target_isSet));
+}
+
+export function Backup_wantsSettings(current: INutritionData, backup: INutritionBackup): boolean {
+  return backup.data.settings != null && comparable(current.settings) === comparable(Settings_defaults());
+}
+
+// Without a choice from the person, a file only fills in settings that this device doesn't have yet.
+function mergedSettings(
+  current: INutritionData,
+  backup: INutritionBackup,
+  choice: boolean | undefined
+): INutritionSettings {
+  if (backup.data.settings == null || choice === false) {
+    return current.settings;
+  }
+  const theirs = Settings_merge(backup.data.settings);
+  if (choice || Backup_wantsSettings(current, backup)) {
+    return theirs;
+  }
+  return hasTargets(current.settings)
+    ? current.settings
+    : { ...current.settings, targets: theirs.targets, schedule: theirs.schedule };
+}
+
+const REMEMBERED = ["lastPortion", "defaultPortion", "portions"];
+
+function withRemembered(row: unknown, other: unknown): unknown {
+  const missing = REMEMBERED.filter((key) => (row as IRow)[key] == null && (other as IRow | undefined)?.[key] != null);
+  return missing.length === 0
+    ? row
+    : { ...(row as IRow), ...Object.fromEntries(missing.map((key) => [key, (other as IRow)[key]])) };
 }
 
 export function Backup_planMerge(
   current: INutritionData,
   backup: INutritionBackup,
-  withSettings: boolean = Backup_wantsSettings(current, backup)
+  withSettings?: boolean
 ): IImportPlan {
   const plan: IImportPlan = { writes: [], counts: emptyCounts() };
   for (const table of TABLES) {
     const mine = current[table] as Record<string, unknown>;
-    for (const [key, value] of Object.entries(backup.data[table] ?? {})) {
+    for (const [key, theirs] of Object.entries(backup.data[table] ?? {})) {
       const existing = mine[key];
-      if (existing != null && stamp(value) <= stamp(existing)) {
+      const keepsMine = existing != null && stamp(theirs) <= stamp(existing);
+      const value = keepsMine ? withRemembered(existing, theirs) : withRemembered(theirs, existing);
+      if (value === existing) {
         plan.counts[table].same += 1;
         continue;
       }
@@ -270,9 +334,9 @@ export function Backup_planMerge(
       plan.writes.push({ store: table, key, value });
     }
   }
-  const settings = Settings_merge(backup.data.settings);
-  if (withSettings && JSON.stringify(settings) !== JSON.stringify(Settings_merge(current.settings))) {
-    plan.writes.push({ store: "settings", key: "settings", value: backup.data.settings });
+  const settings = mergedSettings(current, backup, withSettings);
+  if (JSON.stringify(settings) !== JSON.stringify(current.settings)) {
+    plan.writes.push({ store: "settings", key: "settings", value: settings });
   }
   plan.writes.push({ store: "meta", key: "meta", value: mergedMeta(current, backup) });
   return plan;

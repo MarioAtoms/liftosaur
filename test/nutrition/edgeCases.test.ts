@@ -11,29 +11,31 @@ import {
 } from "../../src/nutrition/backup";
 import { Csv_importLogs } from "../../src/nutrition/csv";
 import { Diary_build, Diary_lastPortion, Diary_refreshed, Diary_toMealItems } from "../../src/nutrition/diary";
-import { Food_forPortion, Food_nameSuggestsDairy } from "../../src/nutrition/foods";
+import { Food_forPortion, Food_nameSuggestsDairy, Meal_forPortion } from "../../src/nutrition/foods";
 import { FoodForm_from, FoodForm_read, FoodForm_usesByWeight } from "../../src/nutrition/foodForm";
 import { EMPTY_RECIPE_FILTER, Search_recipes } from "../../src/nutrition/foodSearch";
 import { Off_readExport } from "../../src/nutrition/foodSources";
 import { Grocery_build, GROCERY_DEFAULTS } from "../../src/nutrition/grocery";
 import { INutritionLink } from "../../src/nutrition/links";
+import { Log_plan } from "../../src/nutrition/logging";
 import { Plan_eaten } from "../../src/nutrition/mealPlan";
 import { NavStack_depth } from "../../src/nutrition/navStack";
-import { PortionText_start } from "../../src/nutrition/portionText";
+import { PortionText_start, PortionText_units } from "../../src/nutrition/portionText";
 import { IQuickResult, QuickLog_run, QuickLog_undo, QuickLog_withPortion } from "../../src/nutrition/quickLog";
 import { Draft_deleteWrites, Draft_fromEntry, Draft_versionWrites } from "../../src/nutrition/recipeDraft";
 import {
   Ingredient_fromFood,
   Ingredient_scale,
+  Ingredient_setAmount,
   Ingredient_total,
   Recipe_batchGrams,
   Recipe_perServing,
 } from "../../src/nutrition/recipes";
 import { Settings_merge } from "../../src/nutrition/settings";
-import { INutritionStore, Store_apply } from "../../src/nutrition/store";
+import { INutritionStore, Store_apply, Store_create } from "../../src/nutrition/store";
 import { Target_parse } from "../../src/nutrition/targets";
 import { ILogEntry, INutritionData } from "../../src/nutrition/types";
-import { counter, food, seededStore } from "./utils/nutritionTestUtils";
+import { counter, food, memoryDb, seededStore } from "./utils/nutritionTestUtils";
 
 const NOON = new Date(2020, 0, 2, 12, 0).getTime();
 const OATS = "rkp-10-chocolate-protein-overnight-oats";
@@ -104,6 +106,7 @@ describe("Nutrition numbers typed with commas", () => {
     expect(Amount_parse("2,500")).to.equal(2500);
     expect(Amount_parse("1,234,567.5")).to.equal(1234567.5);
     expect(Amount_parse("2,5")).to.equal(2.5);
+    expect(Amount_parse("0,125")).to.equal(0.125);
     expect(Target_parse("1,000", "2,000")).to.eql({ min: 1000, max: 2000 });
     const csv = 'date,name,calories\n2020-01-02,Test,"1,200"';
     expect(Csv_importLogs(csv, [], counter()).items[0].nutrients.calories).to.equal(1200);
@@ -160,13 +163,43 @@ describe("Nutrition restore on a phone where setup was skipped", () => {
     await phone.store.updateSettings({ setupDone: true });
     const read = Backup_validate(file);
     expect(read.success).to.equal(true);
+    const usual = "usual-white-rice";
     const plan = Backup_planMerge(phone.store.get()!, (read as { backup: INutritionBackup }).backup);
     await phone.store.commit(plan.writes, { keepStamps: true });
     const restored = phone.store.get()!;
     expect(restored.settings.targets.default.protein).to.eql({ min: 1 });
-    expect(restored.meals["usual-white-rice"].defaultPortion).to.eql({ grams: 111 });
+    expect(restored.meals[usual].defaultPortion).to.eql({ grams: 111 });
     expect(restored.days["2020-01-02"].dayType).to.equal("rest");
     expect(plan.counts.recipes).to.eql({ added: 0, updated: 0, same: 44, removed: 0 });
+  });
+
+  it("brings back edits after the same meals were logged on the new phone first", async () => {
+    const old = await seededStore();
+    const recipe = { ...old.data.recipes[HUMMUS], favorite: true, notes: "Changed" };
+    await old.store.commit([{ store: "recipes", key: HUMMUS, value: recipe }]);
+    const phone = await seededStore();
+    const request = { kind: "recipe" as const, id: HUMMUS, portion: { servings: 2 }, via: "tap" as const };
+    const log = Log_plan(phone.store.get()!, request, { id: "a", now: NOON });
+    await phone.store.commit(log.type === "write" ? log.writes : []);
+    const plan = Backup_planMerge(phone.store.get()!, Backup_export(old.store.get()!, NOON));
+    const undo = await phone.store.commit(plan.writes, { keepStamps: true });
+    const restored = phone.store.get()!.recipes[HUMMUS];
+    expect(restored).to.deep.include({ favorite: true, notes: "Changed", lastPortion: { servings: 2 } });
+    await phone.store.commit(undo);
+    expect(Backup_planMerge(phone.store.get()!, Backup_export(old.store.get()!, NOON)).counts.recipes.updated).to.equal(
+      1
+    );
+  });
+
+  it("fills in only targets when the person already changed other settings here", async () => {
+    const old = await seededStore();
+    await old.store.updateSettings({ targets: { default: { fat: { min: 1 } }, training: {}, walking: {}, rest: {} } });
+    const phone = await seededStore();
+    await phone.store.updateSettings({ setupDone: true, staples: ["test"] });
+    const plan = Backup_planMerge(phone.store.get()!, Backup_export(old.store.get()!, NOON));
+    await phone.store.commit(plan.writes, { keepStamps: true });
+    expect(phone.store.get()!.settings.staples).to.eql(["test"]);
+    expect(phone.store.get()!.settings.targets.default).to.eql({ fat: { min: 1 } });
   });
 
   it("leaves targets alone when this phone already has some", async () => {
@@ -200,8 +233,10 @@ describe("Nutrition files that are damaged or not from here", () => {
     const { data } = await seededStore();
     const base = copyOf(Backup_export(data, NOON));
     const list = { id: "current", items: [null], updatedAt: 1 };
-    const broken = (change: object): boolean =>
-      Backup_validate({ ...base, data: { ...base.data, ...change } }).success === false;
+    const broken = (change: object): boolean => {
+      const read = Backup_validate({ ...base, data: { ...base.data, ...change } });
+      return read.success && read.skipped.length === 1;
+    };
     expect(broken({ grocery: { current: list } })).to.equal(true);
     expect(broken({ recipes: { other: data.recipes[HUMMUS] } })).to.equal(true);
     const photo = { ...data.recipes[HUMMUS], photo: "https://example.com/a.png" };
@@ -218,6 +253,86 @@ describe("Nutrition files that are damaged or not from here", () => {
 
   it("passes a file that isn't an object on, so the app can say it's wrong", () => {
     expect(AppBackup_split(null)).to.eql({ storage: null, nutrition: undefined });
+  });
+});
+
+describe("Nutrition saves that overlap", () => {
+  it("keeps both of two settings changed before the first is written", async () => {
+    const db = memoryDb();
+    const store = Store_create({
+      ...db,
+      write: async (writes) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await db.write(writes);
+      },
+    });
+    await store.open();
+    const first = store.updateSettings({ confirmMs: 9000 });
+    const second = store.updateSettings({ haptics: false });
+    const reload = store.reload();
+    await Promise.all([first, second, reload]);
+    expect(store.get()!.settings).to.include({ confirmMs: 9000, haptics: false });
+    expect((await db.load()).settings.settings).to.include({ confirmMs: 9000, haptics: false });
+  });
+
+  it("goes back to what is on the phone when a save fails", async () => {
+    const { store, db } = await seededStore();
+    db.failNextWrite = true;
+    const failed = await store.updateSettings({ haptics: false }).catch(() => "failed");
+    expect(failed).to.equal("failed");
+    expect(store.get()!.settings.haptics).to.equal(true);
+    expect(store.error()).to.contain("didn't save");
+  });
+});
+
+describe("Nutrition numbers behind a change", () => {
+  it("keeps hand-entered nutrition when the amount of a text ingredient is typed", () => {
+    const line = { id: "i", text: "x", amount: null, unit: null, name: "x", department: "Other", parts: [] };
+    const known = { ...line, nutrients: { calories: 100 } };
+    const typed = Ingredient_setAmount(Ingredient_setAmount(known, 1, "item", {}), 12, "item", {});
+    expect(typed.nutrients).to.eql({ calories: 100 });
+  });
+
+  it("adds up a book usual once its items or foods change", async () => {
+    const { data } = await seededStore();
+    const meal = data.meals["usual-orgain-smoothie"];
+    expect(Meal_forPortion(meal, { servings: 1 }, data).nutrients.protein).to.equal(42);
+    const items = meal.items.map((item) => (item.kind === "food" && item.servings ? { ...item, servings: 4 } : item));
+    expect(Meal_forPortion({ ...meal, items }, { servings: 1 }, data).nutrients.protein).to.be.greaterThan(80);
+    const powder = { ...data.foods["orgain-powder"], nutrients: { protein: 1 } };
+    const foods = { ...data.foods, "orgain-powder": powder };
+    expect(Meal_forPortion(meal, { servings: 1 }, { ...data, foods }).nutrients.protein).to.be.lessThan(5);
+  });
+
+  it("offers only servings for a recipe version that holds a food with no weight", async () => {
+    const { data } = await seededStore();
+    const powder = Ingredient_fromFood("i", data.foods["orgain-powder"], { servings: 1 });
+    const recipe = { ...data.recipes[HUMMUS], ingredients: [powder] };
+    expect(PortionText_units(data, "recipe", HUMMUS, recipe).map((unit) => unit.id)).to.eql(["serving"]);
+    expect(PortionText_units(data, "recipe", HUMMUS).map((unit) => unit.id)).to.eql(["serving", "g"]);
+  });
+
+  it("lists weighed rice by its usual weight, or without an amount", async () => {
+    const { data } = await seededStore();
+    const options = { ...GROCERY_DEFAULTS, riceAsDry: true };
+    const source = [{ mealId: "usual-white-rice", servings: 2 }];
+    expect(Grocery_build(data, source, options, undefined, NOON).items[0].quantities).to.eql([]);
+    const meal = { ...data.meals["usual-white-rice"], defaultPortion: { grams: 140 } };
+    const next = Store_apply(data, [{ store: "meals", key: meal.id, value: meal }]);
+    expect(Grocery_build(next, source, options, undefined, NOON).items[0].quantities[0].amount).to.be.closeTo(
+      100,
+      0.01
+    );
+  });
+
+  it("keeps a CSV row with zero amounts readable and remembers partly unknown values", async () => {
+    const { data } = await seededStore();
+    const csv = "date,name,servings,grams,calories,incomplete\n2020-01-02,Water,0,0,0,calories";
+    const [entry] = Csv_importLogs(csv, [], counter()).items;
+    expect(entry.portion).to.eql({ servings: 1 });
+    expect(entry.unknown).to.include("calories");
+    const file = copyOf(Backup_export({ ...data, logs: { [entry.id]: entry } }, NOON));
+    expect(Backup_validate(file)).to.deep.include({ success: true, skipped: [] });
   });
 });
 

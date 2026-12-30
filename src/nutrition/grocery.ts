@@ -68,7 +68,9 @@ export function Grocery_ingredients(
     }
     const food = item.kind === "food" ? data.foods[item.id] : undefined;
     const name = item.kind === "custom" ? item.name : (food?.name ?? "Deleted food");
-    const grams = item.kind === "food" && item.grams != null ? item.grams * source.servings : undefined;
+    const weighed = item.kind === "food" && item.grams == null && item.servings == null;
+    const each = item.kind === "food" ? (weighed ? meal.defaultPortion?.grams : item.grams) : undefined;
+    const grams = each != null ? each * source.servings : undefined;
     const count = item.kind === "food" && item.servings != null ? item.servings * source.servings : undefined;
     const ingredient: IIngredient = {
       id: item.kind === "custom" ? item.name : item.id,
@@ -157,8 +159,8 @@ function cookedRiceAsDry(ingredient: IIngredient): IIngredient {
   return {
     ...ingredient,
     name: "dry white rice",
-    amount: grams,
-    unit: "g",
+    amount: ingredient.amount == null ? null : grams,
+    unit: ingredient.amount == null ? null : "g",
     department: "Pantry",
     parts: [{ foodId: "rice", grams }],
   };

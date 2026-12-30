@@ -37,7 +37,7 @@ export function Store_fromRaw(raw: INutritionRaw): INutritionData {
 
 // An import merges by these stamps, so every change a person makes needs one.
 function stamped(write: INutritionWrite, now: number): INutritionWrite {
-  if (write.store === "meta" || typeof write.value !== "object" || write.value == null) {
+  if (write.keepStamp || write.store === "meta" || typeof write.value !== "object" || write.value == null) {
     return write;
   }
   return { ...write, value: { ...write.value, updatedAt: now } };
@@ -77,6 +77,8 @@ export function Store_create(db: INutritionDb, channel?: INutritionChannel): INu
   let failure: string | undefined;
   let opening: Promise<INutritionData> | undefined;
   const listeners = new Set<IListener>();
+  const saving = new Set<INutritionWrite[]>();
+  let revision = 0;
 
   function publish(next: INutritionData): INutritionData {
     data = next;
@@ -91,8 +93,14 @@ export function Store_create(db: INutritionDb, channel?: INutritionChannel): INu
     listeners.forEach((listener) => listener());
   }
 
+  // A load that overlaps a save can miss it, so it reads again and keeps what is still being saved.
   async function reload(): Promise<INutritionData> {
-    return publish(Store_fromRaw(await db.load()));
+    const before = revision;
+    const loaded = Store_fromRaw(await db.load());
+    if (before !== revision) {
+      return reload();
+    }
+    return publish([...saving].reduce(Store_apply, loaded));
   }
 
   channel?.listen(() => {
@@ -129,23 +137,31 @@ export function Store_create(db: INutritionDb, channel?: INutritionChannel): INu
     },
     reload,
     commit: async (changes, options) => {
-      const before = await store.open();
+      const before = data ?? (await store.open());
       const now = Date.now();
       const writes = options?.keepStamps ? changes : changes.map((write) => stamped(write, now));
-      const undo = writes.map((write) => ({ ...write, value: lookup(before, write) })).reverse();
+      const undo = writes.map((write) => ({ ...write, value: lookup(before, write), keepStamp: true })).reverse();
+      revision += 1;
+      saving.add(writes);
+      publish(Store_apply(before, writes));
       try {
         await db.write(writes);
+        revision += 1;
+        saving.delete(writes);
       } catch (error) {
+        revision += 1;
+        saving.delete(writes);
+        await reload().catch(() => undefined);
         fail(error);
         throw error;
       }
-      publish(Store_apply(data ?? before, writes));
       channel?.post();
       return undo;
     },
     logOnce: async (key, logged, now) => {
       const before = await store.open();
       const entries = logged.map((entry) => ({ ...entry, updatedAt: now }));
+      revision += 1;
       try {
         const result = await db.logOnce(key, entries, before.settings.duplicateMs, now);
         if (result.status === "duplicate") {
@@ -157,13 +173,14 @@ export function Store_create(db: INutritionDb, channel?: INutritionChannel): INu
         throw error;
       }
       const writes = entries.map((entry): INutritionWrite => ({ store: "logs", key: entry.id, value: entry }));
+      revision += 1;
       publish(Store_apply(data ?? before, writes));
       channel?.post();
       return { status: "done" };
     },
     forgetAction: (key) => db.forgetAction(key),
     updateSettings: async (change) => {
-      const current = (await store.open()).settings;
+      const current = (data ?? (await store.open())).settings;
       return store.commit([{ store: "settings", key: "settings", value: { ...current, ...change } }]);
     },
   };

@@ -76,7 +76,7 @@ export default function NutritionRoot(props: { host: INutritionHost; store?: INu
 }
 
 function Frame(): JSX.Element {
-  const { data, store, route, stack, back, close, go, saveSettings } = useNutrition();
+  const { data, store, route, stack, back, close, go, leave, saveSettings } = useNutrition();
   const [skipSetup, setSkipSetup] = useState(
     () => Session_openedByLink() || stack[0].name !== data.settings.startScreen
   );
@@ -153,10 +153,12 @@ function Frame(): JSX.Element {
             type="button"
             data-testid={`tab-${name}`}
             aria-current={tab === name ? "page" : undefined}
-            onClick={() => {
-              setSkipSetup(true);
-              go({ name } as IRoute);
-            }}
+            onClick={() =>
+              leave(() => {
+                setSkipSetup(true);
+                go({ name } as IRoute);
+              })
+            }
             className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-2xs ${
               tab === name ? "font-semibold text-text-purple" : "text-text-secondary"
             }`}

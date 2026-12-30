@@ -3,7 +3,7 @@ import { LocalDay_add, LocalDay_label, LocalDay_of, LocalDay_toDate } from "../l
 import { NUTRIENT_LABELS, Nutrients_formatWithUnit } from "../nutrients";
 import { INutritionReport, Report_build, Report_trend } from "../reports";
 import { DAY_TYPE_LABELS, Target_forType, Target_goal } from "../targets";
-import { INutrientKey, INutrients, NUTRIENT_KEYS } from "../types";
+import { INutrientKey, INutritionTotal, NUTRIENT_KEYS } from "../types";
 import { Chart, IChartBar } from "./chart";
 import { useNutrition } from "./context";
 import { IconLeft, IconRight } from "./icons";
@@ -67,8 +67,8 @@ export function ReportsScreen(): JSX.Element {
       {report.countedDays > 0 && report.workoutDays > 0 && (
         <>
           <Heading>Workout days and other days</Heading>
-          <Compare label="Workout days" values={report.trainingAverages} />
-          <Compare label="Other days" values={report.otherAverages} />
+          <Compare label="Workout days" total={report.trainingAverages} />
+          <Compare label="Other days" total={report.otherAverages} />
         </>
       )}
       <Heading>Days</Heading>
@@ -149,8 +149,8 @@ function Overview(props: { report: INutritionReport }): JSX.Element {
   );
 }
 
-function Compare(props: { label: string; values: INutrients }): JSX.Element {
-  const total = { nutrients: props.values, unknown: [] };
+function Compare(props: { label: string; total: INutritionTotal }): JSX.Element {
+  const { total } = props;
   return (
     <p className="flex justify-between border-b border-border-neutral py-2 text-sm">
       <span>{props.label}</span>

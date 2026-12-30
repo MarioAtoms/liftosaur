@@ -120,7 +120,7 @@ export function Amount_format(value: number, unit?: string | null): string {
 
 export function Amount_plainNumber(raw: string): string {
   const text = raw.trim();
-  return /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", ".");
+  return /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", ".");
 }
 
 export function Amount_parse(raw: string): number | undefined {

@@ -1,7 +1,7 @@
 import { Amount_format, Amount_parse, Amount_toGrams } from "./amounts";
 import { Food_servingLabel, Meal_needsWeight } from "./foods";
-import { Recipe_batchGrams } from "./recipes";
-import { IFood, INutritionData, IPortion, ITargetKind } from "./types";
+import { Recipe_batchGrams, Recipe_forLogging } from "./recipes";
+import { IFood, INutritionData, IPortion, IRecipe, ITargetKind } from "./types";
 
 export interface IPortionUnit {
   id: string;
@@ -11,13 +11,20 @@ export interface IPortionUnit {
 const GRAMS: IPortionUnit = { id: "g", label: "grams" };
 const OUNCES: IPortionUnit = { id: "oz", label: "ounces" };
 
-export function PortionText_units(data: INutritionData, kind: ITargetKind, id: string): IPortionUnit[] {
+export function PortionText_units(
+  data: INutritionData,
+  kind: ITargetKind,
+  id: string,
+  logged?: IRecipe
+): IPortionUnit[] {
   if (kind === "meal") {
     return Meal_needsWeight(data.meals[id]) ? [GRAMS, OUNCES] : [{ id: "serving", label: "servings" }];
   }
   if (kind === "recipe") {
     const serving = { id: "serving", label: "servings" };
-    return Recipe_batchGrams(data.recipes[id]) > 0 ? [serving, GRAMS] : [serving];
+    return Recipe_batchGrams(logged ?? Recipe_forLogging(data.recipes[id], data.recipes)) > 0
+      ? [serving, GRAMS]
+      : [serving];
   }
   const food = data.foods[id];
   const units: IPortionUnit[] = [];

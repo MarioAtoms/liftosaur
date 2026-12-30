@@ -87,7 +87,7 @@ export function RouteView(props: { route: IRoute }): JSX.Element {
     case "foods":
       return <FoodsScreen />;
     case "food-edit":
-      return <FoodEditScreen id={route.id} />;
+      return <FoodEditScreen id={route.id} barcode={route.barcode} />;
     case "usuals":
       return <UsualsScreen />;
     case "meal-edit":

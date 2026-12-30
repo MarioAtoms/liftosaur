@@ -6,6 +6,7 @@ declare let __ASSET_BASE__: string;
 type IListener = () => void;
 
 let pending: INutritionLink | undefined;
+let failedHref: string | undefined;
 let holdsModals = false;
 const listeners = new Set<IListener>();
 
@@ -25,8 +26,13 @@ export function NutritionLaunch_capture(href: string): INutritionLink | undefine
   holdsModals = pending != null;
   if (pending != null) {
     setUrl(`${NutritionLaunch_assetBase()}/app/`);
+    notify();
   }
   return pending;
+}
+
+export function NutritionLaunch_hasPending(): boolean {
+  return pending != null;
 }
 
 export function NutritionLaunch_consume(): INutritionLink | undefined {
@@ -44,6 +50,10 @@ export function NutritionLaunch_releaseModals(): void {
     return;
   }
   holdsModals = false;
+  notify();
+}
+
+function notify(): void {
   listeners.forEach((listener) => listener());
 }
 
@@ -59,6 +69,18 @@ function setUrl(url: string): void {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function NutritionLaunch_keepForReload(href: string): void {
-  setUrl(href);
+export function NutritionLaunch_failed(): boolean {
+  return failedHref != null;
+}
+
+export function NutritionLaunch_setFailed(href: string | undefined): void {
+  failedHref = href;
+  notify();
+}
+
+export function NutritionLaunch_retry(): void {
+  if (failedHref != null) {
+    setUrl(failedHref);
+  }
+  window.location.reload();
 }

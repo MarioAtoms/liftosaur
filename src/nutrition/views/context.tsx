@@ -36,6 +36,7 @@ export interface INutritionContext {
   replace: (route: IRoute) => void;
   back: () => void;
   close: () => void;
+  leave: (act: () => void) => void;
   unsaved: { current: boolean };
   leaving?: () => void;
   stay: () => void;
@@ -132,6 +133,7 @@ export function NutritionProvider(props: {
       replace: (route) => setStack((current) => NavStack_replace(current, route)),
       back: () => leave(() => setStack(NavStack_pop)),
       close: () => leave(host.close),
+      leave,
       unsaved,
       leaving,
       stay: () => setLeaving(undefined),

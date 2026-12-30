@@ -208,9 +208,6 @@ export function Ingredient_setAmount(
       return ingredient;
     }
   }
-  if (ingredient.nutrients != null && ingredient.amount != null && ingredient.amount > 0) {
-    next.nutrients = Nutrients_scale(ingredient.nutrients, amount / ingredient.amount);
-  }
   next.text = Ingredient_describe(next);
   return next;
 }

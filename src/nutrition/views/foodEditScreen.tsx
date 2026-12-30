@@ -10,11 +10,11 @@ import { NutrientFields } from "./nutrientFields";
 import { Button, Empty, Field, Notice, NumberField, Row, Select, Stack, Toggle } from "./ui";
 import { useUnsaved } from "./unsaved";
 
-export function FoodEditScreen(props: { id?: string }): JSX.Element {
+export function FoodEditScreen(props: { id?: string; barcode?: string }): JSX.Element {
   const { data, save, back, notify, newId } = useNutrition();
   const existing = props.id != null ? data.foods[props.id] : undefined;
   const [id] = useState(() => props.id ?? newId());
-  const [form, setForm] = useState(() => FoodForm_from(existing));
+  const [form, setForm] = useState(() => FoodForm_from(existing, props.barcode));
   const [error, setError] = useState<string>();
   const [start] = useState(form);
   const saved = useUnsaved(JSON.stringify(form) !== JSON.stringify(start));

@@ -18,7 +18,9 @@ export function Plan_eaten(data: INutritionData, date: string): Set<string> {
   for (const sameSection of [true, false]) {
     for (const meal of planned.filter((row) => !eaten.has(row.id))) {
       const index = left.findIndex(
-        (entry) => rootOf(data, entry.refId) === meal.recipeId && (!sameSection || entry.sectionId === meal.sectionId)
+        (entry) =>
+          rootOf(data, entry.refId) === rootOf(data, meal.recipeId) &&
+          (!sameSection || entry.sectionId === meal.sectionId)
       );
       if (index >= 0) {
         eaten.add(meal.id);

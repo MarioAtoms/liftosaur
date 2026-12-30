@@ -58,7 +58,7 @@ import { getCurrentScreenData } from "../navigation/navigationService";
 import { StateContext } from "../navigation/StateContext";
 import { TrackedStateProvider } from "../navigation/TrackedStateContext";
 import { ClickTrackingContext } from "../utils/clickTracking";
-import { useNutritionHoldsModals } from "../nutrition/entry";
+import { useNutritionHoldsModals, useNutritionPending } from "../nutrition/entry";
 import { NutritionLaunch_consume } from "../nutrition/launch";
 import { NutritionNavigation_open } from "../navigation/nutritionNavigation";
 import { AppNavigator } from "../navigation/AppNavigator";
@@ -164,11 +164,13 @@ export function AppView(props: IProps): JSX.Element | null {
 
   const canShowModals = !useNutritionHoldsModals() && isNavReady;
 
+  const nutritionPending = useNutritionPending();
+
   useEffect(() => {
-    if (isNavReady && NutritionLaunch_consume() != null) {
+    if (isNavReady && nutritionPending && NutritionLaunch_consume() != null) {
       NutritionNavigation_open();
     }
-  }, [isNavReady]);
+  }, [isNavReady, nutritionPending]);
 
   useOnloadModals(state, dispatch, canShowModals);
 

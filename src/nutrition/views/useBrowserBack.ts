@@ -42,6 +42,9 @@ export function useBrowserBack(screens: number, onBack: () => void): void {
       setTimeout(() => sync.current(), 0);
     };
     const listener = (event: PopStateEvent): void => {
+      if (window.location.hash.startsWith("#/nutrition")) {
+        return;
+      }
       depth = readDepth(event.state, run);
       if (traveling) {
         traveling = false;
