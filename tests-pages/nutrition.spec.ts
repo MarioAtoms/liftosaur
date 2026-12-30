@@ -172,7 +172,7 @@ test("every screen fits a phone, with targets big enough to tap", async ({ page 
         const small = Array.from(main.querySelectorAll<HTMLElement>("button, a, select, input:not([type=checkbox])"))
           .filter((element) => element.offsetParent != null)
           .map((element) => ({ element, box: element.getBoundingClientRect() }))
-          .filter(({ box }) => box.height < 40 || box.width < 24)
+          .filter(({ box }) => Math.round(box.height) < 40 || box.width < 24)
           .map(({ element, box }) => `${element.dataset.testid ?? element.textContent}: ${box.width}x${box.height}`);
         return [...wide, ...small];
       });

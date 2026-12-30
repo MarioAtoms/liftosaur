@@ -68,11 +68,24 @@ export function Recipe_perServing(recipe: IRecipe, foods: Record<string, IFood>)
 }
 
 export function Recipe_batchGrams(recipe: IRecipe): number {
-  const counted = recipe.ingredients.filter((ingredient) => !ingredient.sharing);
-  if (counted.some((ingredient) => ingredient.parts.some((part) => part.servings != null))) {
-    return 0;
+  if (recipe.cookedGrams != null) {
+    return recipe.cookedGrams;
   }
-  return counted.reduce((sum, ingredient) => sum + Ingredient_grams(ingredient), 0);
+  const weights = recipe.ingredients.filter((ingredient) => !ingredient.sharing).map(ingredientWeight);
+  return weights.reduce<number>((sum, weight) => sum + (weight ?? NaN), 0) || 0;
+}
+
+const SPOON_OR_LESS = ["tsp", "tbsp", "pinch", "to taste"];
+const WATER: Pick<IFood, "gramsPerMl"> = { gramsPerMl: 1 };
+
+function ingredientWeight(ingredient: IIngredient): number | undefined {
+  const { amount, unit, name, parts } = ingredient;
+  if (parts.length > 0) {
+    return parts.some((part) => part.servings != null) ? undefined : Ingredient_grams(ingredient);
+  }
+  const food = /\bwater\b/i.test(name) ? (WATER as IFood) : undefined;
+  const grams = amount != null ? Amount_toGrams(amount, unit, food) : undefined;
+  return grams ?? (amount == null || unit == null || SPOON_OR_LESS.includes(unit) ? 0 : undefined);
 }
 
 export function Recipe_canMeasure(recipe: IRecipe, portion: IPortion): boolean {
@@ -120,7 +133,9 @@ export function Recipe_scale(recipe: IRecipe, servings: number): IRecipe {
     return recipe;
   }
   const factor = servings / recipe.servings;
-  return { ...recipe, servings, ingredients: recipe.ingredients.map((item) => Ingredient_scale(item, factor)) };
+  const ingredients = recipe.ingredients.map((item) => Ingredient_scale(item, factor));
+  const scaled = { ...recipe, servings, ingredients };
+  return recipe.cookedGrams != null ? { ...scaled, cookedGrams: recipe.cookedGrams * factor } : scaled;
 }
 
 export function Ingredient_describe(ingredient: IIngredient): string {

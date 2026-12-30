@@ -15,8 +15,16 @@ export function Session_store(): INutritionStore {
   if (store == null) {
     store = Store_create(NutritionDb_indexedDb(window.indexedDB), Store_broadcastChannel());
     store.subscribe(mirrorPrefs);
+    document.addEventListener("visibilitychange", refresh);
   }
   return store;
+}
+
+// A phone can freeze a background window, and then it misses the changes other windows made.
+function refresh(): void {
+  if (document.visibilityState === "visible" && store?.get() != null) {
+    store.reload().catch(() => undefined);
+  }
 }
 
 // The footer, Home and finish screens read these before the nutrition code has loaded.

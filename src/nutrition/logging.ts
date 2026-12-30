@@ -12,7 +12,7 @@ export type ILogPlan =
 export function Log_plan(
   data: INutritionData,
   request: ILogRequest,
-  options: { id: string; now: number; riceOk?: boolean; savePortionAs?: string }
+  options: { id: string; now: number; riceOk?: boolean; savePortionAs?: string; makeUsual?: boolean }
 ): ILogPlan {
   const built = Diary_build(data, request, options.id, options.now);
   if (built.type !== "entry") {
@@ -27,7 +27,7 @@ export function Log_plan(
   }
   const writes: INutritionWrite[] = [{ store: "logs", key: entry.id, value: entry }];
   if (request.portion != null && !entry.adjusted) {
-    writes.push(...Log_rememberPortion(data, request.kind, entry.refId!, request.portion, options.savePortionAs));
+    writes.push(...Log_rememberPortion(data, request.kind, entry.refId!, request.portion, options));
   }
   return { type: "write", entry, writes };
 }
@@ -37,7 +37,7 @@ export function Log_rememberPortion(
   kind: ILogRequest["kind"],
   id: string,
   portion: IPortion,
-  name?: string
+  options: { savePortionAs?: string; makeUsual?: boolean } = {}
 ): INutritionWrite[] {
   if (kind === "recipe" && data.recipes[id] != null) {
     return [{ store: "recipes", key: id, value: { ...data.recipes[id], lastPortion: portion }, keepStamp: true }];
@@ -48,7 +48,8 @@ export function Log_rememberPortion(
   }
   const value = { ...meal, lastPortion: portion };
   if (Meal_needsWeight(meal) && portion.grams != null) {
-    value.defaultPortion = meal.defaultPortion ?? portion;
+    value.defaultPortion = options.makeUsual ? portion : (meal.defaultPortion ?? portion);
+    const name = options.savePortionAs;
     if (name != null) {
       const others = (meal.portions ?? []).filter((saved) => saved.name !== name);
       value.portions = [...others, { name, grams: portion.grams }];

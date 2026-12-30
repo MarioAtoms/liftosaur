@@ -3,6 +3,7 @@ import {
   Ingredient_convert,
   Ingredient_describe,
   Ingredient_fromFood,
+  Ingredient_scale,
   Ingredient_swap,
   Recipe_displayName,
   Recipe_empty,
@@ -36,16 +37,19 @@ export function Draft_update(
 ): IRecipe {
   return {
     ...recipe,
+    cookedGrams: undefined,
     ingredients: recipe.ingredients.map((item) => (item.id === ingredientId ? change(item) : item)),
   };
 }
 
 export function Draft_remove(recipe: IRecipe, ingredientId: string): IRecipe {
-  return { ...recipe, ingredients: recipe.ingredients.filter((item) => item.id !== ingredientId) };
+  const ingredients = recipe.ingredients.filter((item) => item.id !== ingredientId);
+  return { ...recipe, cookedGrams: undefined, ingredients };
 }
 
 export function Draft_add(recipe: IRecipe, id: string, food: IFood, portion: IPortion): IRecipe {
-  return { ...recipe, ingredients: [...recipe.ingredients, Ingredient_fromFood(id, food, portion)] };
+  const ingredients = [...recipe.ingredients, Ingredient_fromFood(id, food, portion)];
+  return { ...recipe, cookedGrams: undefined, ingredients };
 }
 
 export function Draft_addText(recipe: IRecipe, id: string, text: string): IRecipe {
@@ -59,7 +63,7 @@ export function Draft_addText(recipe: IRecipe, id: string, text: string): IRecip
     parts: [],
     nutrients: {},
   };
-  return { ...recipe, ingredients: [...recipe.ingredients, ingredient] };
+  return { ...recipe, cookedGrams: undefined, ingredients: [...recipe.ingredients, ingredient] };
 }
 
 const FREE_UNITS = ["item", "g", "oz", "tsp", "tbsp", "cup", "can", "slice"];
@@ -87,6 +91,19 @@ export function Draft_convert(ingredient: IIngredient, unit: string, foods: Reco
 export function Draft_rename(ingredient: IIngredient, name: string): IIngredient {
   const next = { ...ingredient, name };
   return { ...next, text: Ingredient_describe(next) };
+}
+
+export function Draft_atOwnServings(current: IRecipe, shown: IRecipe, changed: IRecipe): IRecipe {
+  const own = new Map(current.ingredients.map((item) => [item.id, item]));
+  const before = new Map(shown.ingredients.map((item) => [item.id, item]));
+  const factor = current.servings / shown.servings;
+  return {
+    ...changed,
+    servings: current.servings,
+    ingredients: changed.ingredients.map((item) =>
+      item === before.get(item.id) ? own.get(item.id)! : Ingredient_scale(item, factor)
+    ),
+  };
 }
 
 export function Draft_differences(base: IRecipe, other: IRecipe): { removed: string[]; added: string[] } {

@@ -29,6 +29,8 @@ A link logs a meal or opens a screen. `<base>` is the app address, for example `
 
 Three values can follow a `log` link: `servings=1.5`, `grams=200` and `section=lunch`. With both amounts, the app uses `grams`.
 
+For a recipe, `grams` means the cooked weight once you enter the weight of the whole cooked batch in the recipe editor. Without it, `grams` means the weight before cooking, water included.
+
 `meal=<id>` looks for the id in usuals first, then recipes, then foods.
 
 ### Other forms of the same links

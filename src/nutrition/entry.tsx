@@ -52,10 +52,10 @@ class LoadBoundary extends Component<{ fallback: ReactNode; children: ReactNode 
   }
 }
 
-function LoadFailed(props: { onClose: () => void }): JSX.Element {
+function LoadFailed(props: { nothingLogged?: boolean; onClose: () => void }): JSX.Element {
   return (
     <div className="p-6 text-text-primary" role="alert" data-testid="nutrition-load-failed">
-      <p className="font-semibold">Nutrition didn&apos;t load, so nothing was logged.</p>
+      <p className="font-semibold">Nutrition didn&apos;t load{props.nothingLogged ? ", so nothing was logged" : ""}.</p>
       <p className="mt-1 text-sm">Reload the app. If you are offline, connect once so your phone can keep a copy.</p>
       <div className="mt-4 flex gap-4">
         <button type="button" className="min-h-12 font-semibold text-text-purple" onClick={NutritionLaunch_retry}>
@@ -76,7 +76,7 @@ export function NutritionScreen(props: { host: INutritionHost }): JSX.Element {
     props.host.close();
   };
   if (failed) {
-    return <LoadFailed onClose={close} />;
+    return <LoadFailed nothingLogged onClose={close} />;
   }
   return (
     <LoadBoundary fallback={<LoadFailed onClose={close} />}>

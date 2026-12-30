@@ -1,4 +1,4 @@
-import { JSX, useState } from "react";
+import { FocusEvent, JSX, useState } from "react";
 import { Amount_parse } from "../amounts";
 import { NUTRIENT_LABELS } from "../nutrients";
 import { ISettingsGroup, Settings_resetGroup } from "../settings";
@@ -142,7 +142,10 @@ function LoggingPreferences(): JSX.Element {
     const value = Amount_parse(text);
     return value != null && value >= min && value <= 120 ? value * 1000 : undefined;
   };
-  const commit = (): void => {
+  const commit = (event: FocusEvent<HTMLDivElement>): void => {
+    if (event.currentTarget.contains(event.relatedTarget)) {
+      return;
+    }
     saveSettings({
       confirmMs: seconds(confirm, 1) ?? settings.confirmMs,
       duplicateMs: seconds(duplicate, 0) ?? settings.duplicateMs,

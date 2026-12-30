@@ -137,6 +137,7 @@ const CHECKS: Record<IBackupTable, (row: IRow) => boolean> = {
     isText(row.time) &&
     Nutrients_known(row.timeMinutes) &&
     isMissingOr(isRow)(row.source) &&
+    isMissingOr(isPositive)(row.cookedGrams) &&
     isMissingOr(isPhoto)(row.photo) &&
     isMissingOr(isPortion)(row.lastPortion) &&
     isMissingOr(isNutrients)(row.override),

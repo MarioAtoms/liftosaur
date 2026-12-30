@@ -22,7 +22,13 @@ import { Plan_eaten } from "../../src/nutrition/mealPlan";
 import { NavStack_depth } from "../../src/nutrition/navStack";
 import { PortionText_start, PortionText_units } from "../../src/nutrition/portionText";
 import { IQuickResult, QuickLog_run, QuickLog_undo, QuickLog_withPortion } from "../../src/nutrition/quickLog";
-import { Draft_deleteWrites, Draft_fromEntry, Draft_versionWrites } from "../../src/nutrition/recipeDraft";
+import {
+  Draft_atOwnServings,
+  Draft_deleteWrites,
+  Draft_fromEntry,
+  Draft_swap,
+  Draft_versionWrites,
+} from "../../src/nutrition/recipeDraft";
 import {
   Ingredient_fromFood,
   Ingredient_scale,
@@ -30,6 +36,7 @@ import {
   Ingredient_total,
   Recipe_batchGrams,
   Recipe_perServing,
+  Recipe_scale,
 } from "../../src/nutrition/recipes";
 import { Settings_merge } from "../../src/nutrition/settings";
 import { INutritionStore, Store_apply, Store_create } from "../../src/nutrition/store";
@@ -132,7 +139,7 @@ describe("Nutrition links with the wrong kind of amount", () => {
     expect(store.get()!.logs).to.eql({});
   });
 
-  it("logs the first weight once, remembers it, and undoes only the meal", async () => {
+  it("logs the first weight once, remembers it, and forgets a mistyped one on Undo", async () => {
     const { store } = await seededStore();
     const context = quickContext(store);
     const asked = await QuickLog_run({ type: "log", id: "usual-white-rice" }, context);
@@ -142,9 +149,10 @@ describe("Nutrition links with the wrong kind of amount", () => {
     const second = await QuickLog_withPortion(request, choice, context);
     expect(second.type === "logged" && second.duplicate).to.equal(true);
     expect(Object.keys(store.get()!.logs)).to.have.length(1);
+    expect(store.get()!.meals["usual-white-rice"].defaultPortion).to.eql({ grams: 111 });
     await QuickLog_undo(first as Extract<IQuickResult, { type: "logged" }>, store);
     expect(store.get()!.logs).to.eql({});
-    expect(store.get()!.meals["usual-white-rice"].defaultPortion).to.eql({ grams: 111 });
+    expect(store.get()!.meals["usual-white-rice"].defaultPortion).to.equal(undefined);
   });
 });
 
@@ -420,6 +428,44 @@ describe("Nutrition versions, plans and saved meals", () => {
     expect(build(next, { kind: "meal", id: meal.id, sectionId: "lunch" }).sectionId).to.equal("lunch");
   });
 
+  it("changes the usual weight only when asked", async () => {
+    const { data } = await seededStore();
+    const meal = { ...data.meals["usual-white-rice"], defaultPortion: { grams: 111 } };
+    const next = Store_apply(data, [{ store: "meals", key: meal.id, value: meal }]);
+    const after = (makeUsual: boolean): unknown => {
+      const request = { kind: "meal" as const, id: meal.id, portion: { grams: 222 }, via: "tap" as const };
+      const plan = Log_plan(next, request, { id: "a", now: NOON, makeUsual });
+      return Store_apply(next, plan.type === "write" ? plan.writes : []).meals[meal.id].defaultPortion;
+    };
+    expect(after(false)).to.eql({ grams: 111 });
+    expect(after(true)).to.eql({ grams: 222 });
+  });
+
+  it("counts water and a cooked weight when a portion is weighed", async () => {
+    const { data } = await seededStore();
+    const line = { amount: 400, unit: "g", department: "Other", parts: [], text: "400 g water", name: "water" };
+    const rice = Ingredient_fromFood("rice", data.foods.rice, { grams: 200 });
+    const recipe = { ...data.recipes[HUMMUS], ingredients: [rice, { ...line, id: "water" }] };
+    expect(Recipe_batchGrams(recipe)).to.equal(600);
+    const cup = { ...line, id: "water", amount: 1, unit: "cup" };
+    expect(Recipe_batchGrams({ ...recipe, ingredients: [rice, cup] })).to.be.closeTo(436.6, 0.1);
+    const broth = { ...cup, name: "mystery broth" };
+    expect(Recipe_batchGrams({ ...recipe, ingredients: [rice, broth] })).to.equal(0);
+    expect(Recipe_batchGrams({ ...recipe, cookedGrams: 550 })).to.equal(550);
+    expect(Recipe_batchGrams(Recipe_scale({ ...recipe, cookedGrams: 550 }, recipe.servings * 2))).to.equal(1100);
+  });
+
+  it("changes only the edited ingredient of a scaled recipe", async () => {
+    const { data } = await seededStore();
+    const recipe = data.recipes[HUMMUS];
+    const shown = Recipe_scale(recipe, recipe.servings * 2);
+    const [first] = shown.ingredients;
+    const changed = Draft_swap(shown, first.id, data.foods.tofu, { grams: 100 });
+    const own = Draft_atOwnServings(recipe, shown, changed);
+    expect(own.ingredients.slice(1)).to.eql(recipe.ingredients.slice(1));
+    expect(own.ingredients[0].parts).to.eql([{ foodId: "tofu", grams: 50 }]);
+  });
+
   it("makes a recipe from a weighed usual and from more than one serving", async () => {
     const { data } = await seededStore();
     const rice = build(data, { kind: "meal", id: "usual-white-rice", portion: { grams: 200 } });
@@ -439,7 +485,11 @@ describe("Nutrition versions, plans and saved meals", () => {
     const list = Grocery_build(data, source, GROCERY_DEFAULTS, undefined, NOON);
     const bought = { ...list, items: list.items.map((item) => ({ ...item, checked: true })) };
     const more = Grocery_build(data, source, GROCERY_DEFAULTS, bought, NOON);
-    expect(more.items.every((item) => item.checked)).to.equal(false);
+    expect(more.items.some((item) => item.checked)).to.equal(false);
+    expect(more.items.map((item) => item.quantities)).to.eql(list.items.map((item) => item.quantities));
+    const twice = Grocery_build(data, [...source, ...source], GROCERY_DEFAULTS, bought, NOON);
+    const doubled = Grocery_build(data, [...source, ...source], GROCERY_DEFAULTS, undefined, NOON);
+    expect(twice.items.map((item) => item.quantities)).to.eql(doubled.items.map((item) => item.quantities));
   });
 
   it("counts one step back for each screen, and one more to reach Today", () => {

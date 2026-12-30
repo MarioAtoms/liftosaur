@@ -120,7 +120,7 @@ export function Meal_forPortion(meal: ISavedMeal, portion: IPortion, data: INutr
 
 export function Meal_quickPortion(meal: ISavedMeal): IPortion | undefined {
   if (!Meal_needsWeight(meal)) {
-    return meal.defaultPortion ?? { servings: 1 };
+    return meal.defaultPortion?.servings != null ? meal.defaultPortion : { servings: 1 };
   }
   return meal.defaultPortion?.grams != null ? meal.defaultPortion : undefined;
 }

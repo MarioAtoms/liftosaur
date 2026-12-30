@@ -48,6 +48,11 @@ export function BarcodeSheet(props: { onFood: (food: IFood) => void; onClose: ()
   };
 
   const keep = async (food: IFood): Promise<void> => {
+    const mine = data.foods[food.id];
+    if (mine != null && mine.deletedAt == null) {
+      props.onFood(mine);
+      return;
+    }
     if (await save([{ store: "foods", key: food.id, value: food }])) {
       props.onFood(food);
     }

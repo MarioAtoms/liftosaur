@@ -81,8 +81,8 @@ export function useLogFlow(options: { date: string; sectionId?: string; onLogged
       via: "tap",
     };
     const now = Log_time(options.date, Date.now());
-    const savePortionAs = choice?.saveAs;
-    const plan = Log_plan(data, request, { id: context.newId(), now, riceOk, savePortionAs });
+    const { saveAs: savePortionAs, makeUsual } = choice ?? {};
+    const plan = Log_plan(data, request, { id: context.newId(), now, riceOk, savePortionAs, makeUsual });
     return once(() => finish(plan, target, choice));
   };
 

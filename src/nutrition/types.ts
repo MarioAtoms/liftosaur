@@ -95,6 +95,7 @@ export interface IRecipe {
   source?: IRecipeSource;
   photo?: string;
   override?: INutrients;
+  cookedGrams?: number;
   versionOf?: string;
   versionName?: string;
   defaultVersionId?: string;

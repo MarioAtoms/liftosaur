@@ -1,4 +1,5 @@
 import { JSX, useMemo, useState } from "react";
+import { Portion_label } from "../amounts";
 import { Target_containsDairy } from "../foods";
 import { Diary_total, Diary_visibleSections } from "../diary";
 import { PortionText_parse, PortionText_start, PortionText_step, PortionText_units } from "../portionText";
@@ -6,12 +7,13 @@ import { IPortion, IRecipe, ITargetKind } from "../types";
 import { useNutrition } from "./context";
 import { DairyNote } from "./dairyNote";
 import { NutrientGrid } from "./macros";
-import { Button, Chip, ChipRow, NumberField, Row, Select, Sheet, Stack } from "./ui";
+import { Button, Chip, ChipRow, NumberField, Row, Select, Sheet, Stack, Toggle } from "./ui";
 
 export interface IPortionChoice {
   portion: IPortion;
   sectionId: string;
   saveAs?: string;
+  makeUsual?: boolean;
 }
 
 interface IProps {
@@ -35,14 +37,16 @@ export function PortionSheet(props: IProps): JSX.Element {
   const [amount, setAmount] = useState(() => PortionText_start(units, props.start));
   const [sectionId, setSectionId] = useState(props.sectionId);
   const [saveAs, setSaveAs] = useState("");
+  const [makeUsual, setMakeUsual] = useState(false);
   const food = props.kind === "food" ? data.foods[props.id] : undefined;
   const meal = props.kind === "meal" ? data.meals[props.id] : undefined;
   const portion = PortionText_parse(amount.text, amount.unit, food);
   const total = portion != null ? Diary_total(data, props.kind, props.id, portion, props.recipe) : undefined;
+  const usual = meal?.defaultPortion?.grams;
   const weighed = props.kind === "meal" && units[0].id === "g";
   const submit = (): void => {
     if (portion != null) {
-      props.onSubmit({ portion, sectionId, saveAs: saveAs.trim() === "" ? undefined : saveAs.trim() });
+      props.onSubmit({ portion, sectionId, saveAs: saveAs.trim() === "" ? undefined : saveAs.trim(), makeUsual });
     }
   };
   return (
@@ -56,7 +60,9 @@ export function PortionSheet(props: IProps): JSX.Element {
         <Stack>
           {weighed && (
             <p className="text-sm text-text-secondary">
-              Enter the cooked weight. The app remembers it for one-tap logging next time.
+              {usual == null
+                ? "Enter the cooked weight. The app remembers it for one-tap logging next time."
+                : `One tap logs ${Portion_label({ grams: usual })}. This time you can log another weight.`}
             </p>
           )}
           <Row>
@@ -122,6 +128,14 @@ export function PortionSheet(props: IProps): JSX.Element {
             <Row>
               <PortionName value={saveAs} onText={setSaveAs} />
             </Row>
+          )}
+          {weighed && usual != null && (
+            <Toggle
+              name="portion-make-usual"
+              label="Make this my usual weight"
+              checked={makeUsual}
+              onChange={setMakeUsual}
+            />
           )}
           <DairyNote name={props.title} dairy={Target_containsDairy(props.kind, props.id, data)} />
           {total != null && <NutrientGrid total={total} />}

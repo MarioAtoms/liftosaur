@@ -22,9 +22,9 @@ export function PortionText_units(
   }
   if (kind === "recipe") {
     const serving = { id: "serving", label: "servings" };
-    return Recipe_batchGrams(logged ?? Recipe_forLogging(data.recipes[id], data.recipes)) > 0
-      ? [serving, GRAMS]
-      : [serving];
+    const recipe = logged ?? Recipe_forLogging(data.recipes[id], data.recipes);
+    const label = recipe.cookedGrams != null ? "grams, cooked" : "grams, before cooking";
+    return Recipe_batchGrams(recipe) > 0 ? [serving, { id: "g", label }] : [serving];
   }
   const food = data.foods[id];
   const units: IPortionUnit[] = [];

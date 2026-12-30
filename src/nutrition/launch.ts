@@ -37,7 +37,10 @@ export function NutritionLaunch_hasPending(): boolean {
 
 export function NutritionLaunch_consume(): INutritionLink | undefined {
   const link = pending;
-  pending = undefined;
+  if (link != null) {
+    pending = undefined;
+    notify();
+  }
   return link;
 }
 

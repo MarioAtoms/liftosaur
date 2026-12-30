@@ -11,7 +11,16 @@ import { Log_plan } from "./logging";
 import { LocalDay_of } from "./localDay";
 import { INutritionLink } from "./links";
 import { INutritionStore } from "./store";
-import { ILinkScreen, ILogEntry, INfcTag, INutritionData, INutritionTotal, IPortion, ITargetKind } from "./types";
+import {
+  ILinkScreen,
+  ILogEntry,
+  INfcTag,
+  INutritionData,
+  INutritionTotal,
+  INutritionWrite,
+  IPortion,
+  ITargetKind,
+} from "./types";
 
 export type IQuickResult =
   | {
@@ -23,6 +32,7 @@ export type IQuickResult =
       duplicate: boolean;
       actionKey: string;
       note?: string;
+      alsoUndo?: INutritionWrite[];
     }
   | {
       type: "needs-portion";
@@ -155,7 +165,7 @@ async function logTarget(
 
 export async function QuickLog_withPortion(
   request: Extract<IQuickResult, { type: "needs-portion" }>,
-  choice: { portion: IPortion; sectionId: string; saveAs?: string },
+  choice: { portion: IPortion; sectionId: string; saveAs?: string; makeUsual?: boolean },
   context: IQuickContext
 ): Promise<IQuickResult> {
   const now = context.now();
@@ -163,16 +173,17 @@ export async function QuickLog_withPortion(
   const plan = Log_plan(
     await context.store.open(),
     { kind, id, portion: choice.portion, sectionId: choice.sectionId, via },
-    { id: context.newId(), now, riceOk: true, savePortionAs: choice.saveAs }
+    { id: context.newId(), now, riceOk: true, savePortionAs: choice.saveAs, makeUsual: choice.makeUsual }
   );
   if (plan.type !== "write") {
     return { type: "message", title: "Nothing logged", detail: NOT_FOUND };
   }
   const remembered = plan.writes.filter((write) => write.store !== "logs");
-  if (remembered.length > 0) {
-    await context.store.commit(remembered);
+  const result = await saveOnce([plan.entry], plan.entry.name, context, request.actionKey, now);
+  if (result.type !== "logged" || result.duplicate) {
+    return result;
   }
-  return saveOnce([plan.entry], plan.entry.name, context, request.actionKey, now);
+  return { ...result, alsoUndo: await context.store.commit(remembered).catch(() => []) };
 }
 
 async function saveOnce(
@@ -219,9 +230,10 @@ function copyYesterday(data: INutritionData, context: IQuickContext): Promise<IQ
 }
 
 export async function QuickLog_undo(
-  result: { entryIds: string[]; actionKey: string },
+  result: { entryIds: string[]; actionKey: string; alsoUndo?: INutritionWrite[] },
   store: INutritionStore
 ): Promise<void> {
-  await store.commit(result.entryIds.map((id) => ({ store: "logs", key: id, value: undefined })));
+  const removed = result.entryIds.map((id): INutritionWrite => ({ store: "logs", key: id, value: undefined }));
+  await store.commit([...removed, ...(result.alsoUndo ?? [])]);
   await store.forgetAction(result.actionKey);
 }

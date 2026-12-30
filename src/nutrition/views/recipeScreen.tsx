@@ -2,7 +2,7 @@ import { JSX, useState } from "react";
 import { Amount_format, Amount_parse } from "../amounts";
 import { Diary_sectionAt } from "../diary";
 import { LocalDay_of } from "../localDay";
-import { Draft_differences, Draft_isChanged, Draft_label } from "../recipeDraft";
+import { Draft_atOwnServings, Draft_differences, Draft_isChanged, Draft_label } from "../recipeDraft";
 import {
   Recipe_calculatedPerServing,
   Recipe_displayName,
@@ -150,10 +150,7 @@ function RecipeDetail(props: { opened: IRecipe }): JSX.Element {
           </Button>
         ))}
       </div>
-      <IngredientList
-        recipe={shown}
-        onChange={(next) => setDraft({ ...Recipe_scale(next, current.servings), servings: current.servings })}
-      />
+      <IngredientList recipe={shown} onChange={(next) => setDraft(Draft_atOwnServings(current, shown, next))} />
       <Heading>Steps</Heading>
       <ol className="list-decimal space-y-3 pl-5">
         {recipe.steps.map((step, index) => (

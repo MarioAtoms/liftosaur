@@ -42,11 +42,12 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
   }
   const change = (next: Partial<ISavedMeal>): void => setMeal({ ...meal, ...next });
   const manual = Meal_override(meal, data) != null;
+  const typed = Meal_override({ ...meal, items: [] }, data) != null;
   const weighed = Meal_needsWeight(meal);
   const ready: ISavedMeal = {
     ...meal,
     name: meal.name.trim(),
-    override: manual ? NutrientForm_read(form, meal.override) : undefined,
+    override: manual ? meal.override : undefined,
   };
   const portion = Meal_quickPortion(ready);
   const write = async (value: ISavedMeal, text: string): Promise<void> => {
@@ -114,7 +115,7 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
           <Toggle
             name="meal-override"
             label="Set the numbers by hand"
-            hint={manual ? "Changing what's in it doesn't change these numbers." : undefined}
+            hint={typed ? "Changing what's in it doesn't change these numbers." : undefined}
             checked={manual}
             onChange={(on) => {
               const total = Meal_forPortion({ ...meal, override: undefined }, { servings: 1 }, data);
@@ -124,7 +125,13 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
           />
           <div className="mt-3">
             {manual ? (
-              <NutrientFields value={form} onChange={setForm} />
+              <NutrientFields
+                value={form}
+                onChange={(next) => {
+                  setForm(next);
+                  change({ override: NutrientForm_read(next, meal.override) });
+                }}
+              />
             ) : (
               portion != null && <NutrientGrid total={Meal_forPortion(ready, portion, data)} />
             )}

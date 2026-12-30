@@ -93,15 +93,21 @@ export function Grocery_build(
   now: number
 ): IGroceryList {
   const items = new Map<string, IGroceryItem>();
+  const bought = new Set<string>();
   for (const item of previous?.items ?? []) {
     items.set(item.key, { ...item, quantities: [...item.quantities], from: [...item.from], notes: [...item.notes] });
+  }
+  for (const item of items.values()) {
+    if (item.checked) {
+      bought.add(item.key);
+    }
   }
   const staples = new Set(data.settings.staples.map(baseName));
   for (const source of sources) {
     for (const { ingredient, from } of Grocery_ingredients(data, source)) {
       const skip = (ingredient.optional && !options.includeOptional) || (ingredient.sharing && !options.includeSharing);
       if (!skip) {
-        addIngredient(items, ingredient, from, data, staples, options);
+        addIngredient(items, bought, ingredient, from, data, staples, options);
       }
     }
   }
@@ -110,6 +116,7 @@ export function Grocery_build(
 
 function addIngredient(
   items: Map<string, IGroceryItem>,
+  bought: Set<string>,
   ingredient: IIngredient,
   from: string,
   data: INutritionData,
@@ -121,15 +128,18 @@ function addIngredient(
   const foodId = line.parts.length === 1 ? line.parts[0].foodId : undefined;
   const food = foodId != null ? data.foods[foodId] : undefined;
   const name = groceryName(line, foodId);
-  const item: IGroceryItem = items.get(key) ?? {
+  const empty = { quantities: [], notes: [], from: [], checked: false };
+  const known = items.get(key);
+  const item: IGroceryItem = known ?? {
     id: key,
     key,
     name,
     department: data.settings.itemDepartments[key] ?? line.department,
-    quantities: [],
-    notes: [],
-    from: [],
+    ...empty,
   };
+  if (bought.delete(key)) {
+    Object.assign(item, empty);
+  }
   if (!item.from.includes(from)) {
     item.from.push(from);
   }
@@ -139,9 +149,6 @@ function addIngredient(
   const quantity = lineQuantity(line, options);
   if (quantity != null) {
     item.quantities = mergeQuantity(item.quantities, quantity, food);
-  }
-  if (item.checked) {
-    item.checked = false;
   }
   if (options.riceAsDry && ingredient !== line && !item.notes.includes(DRY_RICE_NOTE)) {
     item.notes.push(DRY_RICE_NOTE);

@@ -22,6 +22,7 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
     steps: recipe.steps.join("\n"),
     tags: recipe.tags.join(", "),
     minutes: recipe.timeMinutes > 0 ? String(recipe.timeMinutes) : "",
+    cooked: recipe.cookedGrams != null ? String(recipe.cookedGrams) : "",
   });
   const [form, setForm] = useState(() => NutrientForm_text(recipe.override ?? {}));
   const [error, setError] = useState<string>();
@@ -45,6 +46,7 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
         .map((tag) => tag.trim().toLowerCase())
         .filter((tag) => tag !== ""),
       timeMinutes: minutes,
+      cookedGrams: Amount_parse(text.cooked) || undefined,
       time: recipe.time !== "" ? recipe.time : minutes > 0 ? `${minutes} min` : "",
       override: manual ? NutrientForm_read(form, recipe.override) : undefined,
       updatedAt: Date.now(),
@@ -94,6 +96,15 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
       </Stack>
       <Heading>Ingredients</Heading>
       <IngredientList recipe={recipe} onChange={setRecipe} />
+      <div className="mt-3">
+        <NumberField
+          label="Weight of the whole cooked batch in grams (optional)"
+          name="edit-cooked"
+          value={text.cooked}
+          hint="Lets you log a bowl by its cooked weight. Weigh it again if you change the ingredients."
+          onText={(cooked) => setText({ ...text, cooked })}
+        />
+      </div>
       <Heading>Nutrition per serving</Heading>
       <Toggle
         name="edit-override"
