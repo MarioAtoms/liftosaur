@@ -10,6 +10,8 @@ export interface INutritionPrefs {
 
 const DEFAULTS: INutritionPrefs = { showInNav: true, showOnHome: true, workoutNudge: false };
 
+const OFF: INutritionPrefs = { showInNav: false, showOnHome: false, workoutNudge: false };
+
 type IListener = () => void;
 const listeners = new Set<IListener>();
 let cached: INutritionPrefs | undefined;
@@ -24,7 +26,7 @@ function read(): INutritionPrefs {
 
 export function NutritionPrefs_get(): INutritionPrefs {
   if (!NutritionLaunch_isAvailable()) {
-    return { showInNav: false, showOnHome: false, workoutNudge: false };
+    return OFF;
   }
   cached = cached ?? read();
   return cached;
