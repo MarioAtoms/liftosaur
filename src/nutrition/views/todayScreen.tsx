@@ -1,11 +1,12 @@
 import { JSX, useRef, useState } from "react";
 import { Diary_bySection, Diary_copy, Diary_day, Diary_sum, Diary_yesterday } from "../diary";
-import { LocalDay_add, LocalDay_label, LocalDay_of } from "../localDay";
+import { LocalDay_add, LocalDay_label } from "../localDay";
 import { DAY_TYPE_LABELS, Target_dayType, Target_forType } from "../targets";
 import { IDayTypeId, ILogEntry, INutrientKey, INutritionTotal, ITargets } from "../types";
 import { SEED_DISCLAIMER } from "../seed";
 import { useNutrition } from "./context";
 import { CheckInButton } from "./checkInButton";
+import { CopyMealSheet } from "./copyMealSheet";
 import { DaySheet } from "./daySheet";
 import { EntrySheet } from "./entrySheet";
 import { IconDumbbell, IconLeft, IconPlus, IconRight } from "./icons";
@@ -14,10 +15,13 @@ import { BackupReminder, PlannedMeals, Suggestions, Usuals } from "./todayExtras
 import { Button, Card, Heading, IconButton } from "./ui";
 import { SaveMealSheet } from "./saveMealSheet";
 import { Portion_label } from "../amounts";
+import { useOneAtATime } from "./useOneAtATime";
+import { useToday } from "./useToday";
 
 export function TodayScreen(props: { date?: string }): JSX.Element {
   const { data, host, go, replace, save, notify, newId } = useNutrition();
-  const today = LocalDay_of(Date.now());
+  const today = useToday();
+  const { once } = useOneAtATime();
   const date = props.date ?? today;
   const [entry, setEntry] = useState<ILogEntry>();
   const [showDay, setShowDay] = useState(false);
@@ -28,6 +32,8 @@ export function TodayScreen(props: { date?: string }): JSX.Element {
   const dayType = Target_dayType(data, date, host.workoutDays);
   const targets = Target_forType(data.settings, dayType);
   const setDate = (next: string): void => replace({ name: "today", date: next === today ? undefined : next });
+
+  const [copyEntries, setCopyEntries] = useState<{ name: string; entries: ILogEntry[] }>();
 
   const copy = async (from: ILogEntry[], label: string): Promise<void> => {
     if (from.length === 0) {
@@ -81,6 +87,7 @@ export function TodayScreen(props: { date?: string }): JSX.Element {
               total={row.total}
               onEntry={setEntry}
               onSave={() => setSaveEntries({ name: row.section.name, entries: row.entries })}
+              onCopy={() => setCopyEntries({ name: row.section.name, entries: row.entries })}
             />
           ) : (
             <p className="border-b border-border-neutral pb-3 text-sm text-text-secondary">Nothing logged</p>
@@ -93,7 +100,11 @@ export function TodayScreen(props: { date?: string }): JSX.Element {
         </div>
       )}
       <div className="mt-6 flex flex-wrap gap-2">
-        <Button name="copy-yesterday" small onClick={() => copy(Diary_yesterday(data, date), "The day before")}>
+        <Button
+          name="copy-yesterday"
+          small
+          onClick={() => once(() => copy(Diary_yesterday(data, date), "The day before"))}
+        >
           Copy the day before
         </Button>
         {entries.length > 0 && (
@@ -114,6 +125,7 @@ export function TodayScreen(props: { date?: string }): JSX.Element {
         />
       )}
       {saveEntries != null && <SaveMealSheet {...saveEntries} onClose={() => setSaveEntries(undefined)} />}
+      {copyEntries != null && <CopyMealSheet {...copyEntries} onClose={() => setCopyEntries(undefined)} />}
     </div>
   );
 }
@@ -205,6 +217,7 @@ function SectionEntries(props: {
   total: INutritionTotal;
   onEntry: (entry: ILogEntry) => void;
   onSave: () => void;
+  onCopy: () => void;
 }): JSX.Element {
   return (
     <>
@@ -230,14 +243,24 @@ function SectionEntries(props: {
       </ul>
       <div className="flex items-center justify-between pt-1">
         <MacroLine total={props.total} />
-        <button
-          type="button"
-          data-testid="save-section"
-          className="min-h-11 text-sm font-semibold text-text-purple"
-          onClick={props.onSave}
-        >
-          Save as a meal
-        </button>
+        <span className="flex shrink-0 gap-4">
+          <button
+            type="button"
+            data-testid="copy-section"
+            className="min-h-11 text-sm font-semibold text-text-purple"
+            onClick={props.onCopy}
+          >
+            Copy
+          </button>
+          <button
+            type="button"
+            data-testid="save-section"
+            className="min-h-11 text-sm font-semibold text-text-purple"
+            onClick={props.onSave}
+          >
+            Save as a meal
+          </button>
+        </span>
       </div>
     </>
   );

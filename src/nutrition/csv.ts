@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import { CSV_toString } from "../utils/csv";
+import { Amount_plainNumber } from "./amounts";
 import { Food_nameSuggestsDairy } from "./foods";
 import { LocalDay_isValid } from "./localDay";
 import { Nutrients_missing } from "./nutrients";
@@ -71,7 +72,7 @@ function readNumber(value: string | undefined): number | undefined {
   if (value == null || value.trim() === "") {
     return undefined;
   }
-  const parsed = Number(value.replace(",", "."));
+  const parsed = Number(Amount_plainNumber(value));
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 

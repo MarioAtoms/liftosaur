@@ -101,13 +101,13 @@ describe("Nutrition recipe scaling and swaps", () => {
     const stirFry = recipes["rkp-20-chicken-and-broccoli-stir-fry"];
     const index = stirFry.ingredients.findIndex((item) => item.parts[0]?.foodId === "chicken");
     const grams = stirFry.ingredients[index].parts[0].grams;
-    const equal = Ingredient_swap(stirFry.ingredients[index], foods.tofu);
+    const equal = Ingredient_swap(stirFry.ingredients[index], foods.tofu, { grams });
     expect(equal.parts).to.eql([{ foodId: "tofu", grams }]);
     const swapped = { ...stirFry, ingredients: stirFry.ingredients.map((item, i) => (i === index ? equal : item)) };
     const expected = ((foods.chicken.nutrients.protein! - foods.tofu.nutrients.protein!) * grams) / 100 / 4;
     const before = Recipe_perServing(stirFry, foods).nutrients.protein!;
     expect(before - Recipe_perServing(swapped, foods).nutrients.protein!).to.be.closeTo(expected, 0.001);
-    expect(Ingredient_swap(stirFry.ingredients[index], foods.turkey, 300).parts[0].grams).to.equal(300);
+    expect(Ingredient_swap(stirFry.ingredients[index], foods.turkey, { grams: 300 }).parts[0].grams).to.equal(300);
   });
 
   it("changes nutrition with the amount and refuses a unit with no known weight", () => {
@@ -119,7 +119,7 @@ describe("Nutrition recipe scaling and swaps", () => {
 
   it("offers dairy swaps and simple swaps", () => {
     const yogurt = food("yogurt", { calories: 60 }, { name: "Greek yogurt", dairy: true });
-    const ingredient = Ingredient_swap(recipe.ingredients[0], yogurt, 100);
+    const ingredient = Ingredient_swap(recipe.ingredients[0], yogurt, { grams: 100 });
     expect(Swap_ideas(ingredient, { ...foods, yogurt })[0]).to.eql({ foodId: "soymilk", reason: "Dairy-free" });
     expect(Swap_dairyIdea("Parmesan")?.instead).to.equal("Nutritional yeast");
     const chicken = recipes["rkp-20-chicken-and-broccoli-stir-fry"].ingredients.find(

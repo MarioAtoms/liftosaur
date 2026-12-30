@@ -12,10 +12,12 @@ export function NutrientForm_text(nutrients: INutrients): INutrientForm {
   return form;
 }
 
-export function NutrientForm_read(form: INutrientForm): INutrients {
+// The form shows rounded values, so an untouched box keeps the exact number behind it.
+export function NutrientForm_read(form: INutrientForm, exact: INutrients = {}): INutrients {
   const nutrients: INutrients = {};
+  const shown = NutrientForm_text(exact);
   for (const key of NUTRIENT_KEYS) {
-    const value = Amount_parse(form[key]);
+    const value = form[key] === shown[key] ? exact[key] : Amount_parse(form[key]);
     if (value != null && value >= 0) {
       nutrients[key] = value;
     }

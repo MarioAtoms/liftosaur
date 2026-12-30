@@ -1,13 +1,12 @@
 import { JSX, useEffect, useSyncExternalStore } from "react";
-import { Diary_lastPortion, Diary_resolveSection, ILogRequest } from "../diary";
-import { Log_plan } from "../logging";
+import { Diary_lastPortion, Diary_resolveSection } from "../diary";
 import { Nutrients_formatWithUnit } from "../nutrients";
 import { IQuickResult, QuickLog_undo } from "../quickLog";
-import { Quick_dismiss, Quick_get, Quick_subscribe } from "../session";
+import { Quick_dismiss, Quick_get, Quick_runPortion, Quick_subscribe } from "../session";
 import { CheckInButton } from "./checkInButton";
 import { useNutrition } from "./context";
 import { IconCheck } from "./icons";
-import { IPortionChoice, PortionSheet } from "./portionSheet";
+import { PortionSheet } from "./portionSheet";
 import { Button, Sheet, Stack } from "./ui";
 import { Target_name } from "./useLogFlow";
 
@@ -108,6 +107,7 @@ function Logged(props: { result: ILogged; minimal: boolean }): JSX.Element {
             {Nutrients_formatWithUnit(result.total, "protein")} protein ·{" "}
             {Nutrients_formatWithUnit(result.total, "calories")}
           </p>
+          {result.note != null && <p className="text-xs text-text-secondary">{result.note}</p>}
         </div>
         <Button name="quick-undo" onClick={undo}>
           Undo
@@ -153,26 +153,18 @@ function Explanation(props: { title: string; detail: string }): JSX.Element {
 
 function FirstWeight(props: { request: Extract<IQuickResult, { type: "needs-portion" }> }): JSX.Element {
   const context = useNutrition();
-  const { data, save, newId } = context;
+  const { data } = context;
   const { request } = props;
-  const now = Date.now();
-  const submit = async (choice: IPortionChoice): Promise<void> => {
-    const { portion, sectionId } = choice;
-    const log: ILogRequest = { kind: request.kind, id: request.id, portion, sectionId, via: request.via };
-    const plan = Log_plan(data, log, { id: newId(), now: Date.now(), riceOk: true, savePortionAs: choice.saveAs });
-    if (plan.type === "write" && (await save(plan.writes, `Logged ${plan.entry.name}`))) {
-      Quick_dismiss();
-    }
-  };
+  const own = request.kind === "meal" ? data.meals[request.id]?.sectionId : undefined;
   return (
     <PortionSheet
       kind={request.kind}
       id={request.id}
       title={Target_name(context, request)}
       start={Diary_lastPortion(data, request.kind, request.id)}
-      sectionId={Diary_resolveSection(data.settings.sections, request.sectionId, now)}
+      sectionId={Diary_resolveSection(data.settings.sections, request.sectionId ?? own, Date.now())}
       action="Log it and remember"
-      onSubmit={submit}
+      onSubmit={(choice) => Quick_runPortion(request, choice)}
       onClose={Quick_dismiss}
     />
   );

@@ -34,16 +34,18 @@ export function EntrySheet(props: { entry: ILogEntry; onClose: () => void }): JS
   const { data, save, go, newId } = useNutrition();
   const { entry } = props;
   const units = unitsFor(entry, data);
-  const [amount, setAmount] = useState(() => PortionText_start(units, entry.portion));
+  const [start] = useState(() => PortionText_start(units, entry.portion));
+  const [amount, setAmount] = useState(start);
+  const untouched = amount.text === start.text && amount.unit === start.unit;
   const [sectionId, setSectionId] = useState(entry.sectionId);
   const [date, setDate] = useState(entry.date);
   const [name, setName] = useState(entry.name);
   const [form, setForm] = useState(() => NutrientForm_text(entry.nutrients));
   const quick = entry.kind === "quick";
   const food = entry.kind === "food" && entry.refId != null ? data.foods[entry.refId] : undefined;
-  const portion = PortionText_parse(amount.text, amount.unit, food);
+  const portion = untouched ? entry.portion : PortionText_parse(amount.text, amount.unit, food);
   const edited = portion != null ? Diary_changePortion(entry, portion, data) : entry;
-  const nutrients = quick ? Nutrients_clean(NutrientForm_read(form)) : edited.nutrients;
+  const nutrients = quick ? Nutrients_clean(NutrientForm_read(form, entry.nutrients)) : edited.nutrients;
   const next: ILogEntry = {
     ...edited,
     name: quick && name.trim() !== "" ? name.trim() : entry.name,

@@ -20,15 +20,23 @@ export type IRoute =
   | { name: "usuals" }
   | { name: "meal-edit"; id?: string }
   | { name: "backup" }
+  | { name: "deleted" }
   | { name: "food-data" };
 
 export type ITabName = "today" | "recipes" | "grocery" | "reports" | "more";
 
 export const TAB_NAMES: ITabName[] = ["today", "recipes", "grocery", "reports", "more"];
 
+export function NavStack_same(stack: IRoute[], route: IRoute): boolean {
+  return JSON.stringify(stack[stack.length - 1]) === JSON.stringify(route);
+}
+
+export function NavStack_depth(stack: IRoute[]): number {
+  return stack.length + (stack[0]?.name === "today" ? 0 : 1);
+}
+
 export function NavStack_push(stack: IRoute[], route: IRoute): IRoute[] {
-  const top = stack[stack.length - 1];
-  if (JSON.stringify(top) === JSON.stringify(route)) {
+  if (NavStack_same(stack, route)) {
     return stack;
   }
   return isTab(route) ? [route] : [...stack, route];

@@ -1,4 +1,4 @@
-import { IActionStamp, INutritionDb, INutritionRaw, NutritionDb_empty } from "../../../src/nutrition/db";
+import { IActionStamp, INutritionDb, INutritionRaw, NutritionDb_empty, Once_isRepeat } from "../../../src/nutrition/db";
 import { INdefReader, INdefReadingEvent } from "../../../src/nutrition/nfc";
 import { INutritionStore, Store_create } from "../../../src/nutrition/store";
 import { IFood, INutritionData, INutritionWrite, IRecipe } from "../../../src/nutrition/types";
@@ -34,7 +34,7 @@ export function memoryDb(raw: INutritionRaw = NutritionDb_empty()): IMemoryDb {
     seed: async (build) => put(build(raw.meta.meta)),
     logOnce: async (key, entries, windowMs, now) => {
       const stamp = actions[key];
-      if (stamp != null && Math.abs(now - stamp.at) < windowMs && raw.logs[stamp.entryIds[0]] != null) {
+      if (Once_isRepeat(stamp, now, windowMs) && raw.logs[stamp.entryIds[0]] != null) {
         return { status: "duplicate", entryIds: stamp.entryIds, at: stamp.at };
       }
       put(entries.map((entry) => ({ store: "logs", key: entry.id, value: entry })));

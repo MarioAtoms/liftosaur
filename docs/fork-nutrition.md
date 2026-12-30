@@ -107,7 +107,8 @@ An empty target for training, walking or rest falls back to **Every day**. A day
 ## Backups and files
 
 - **Me > Export data to JSON file** makes `liftosaur-YYYYMMDD.json` with an extra `nutrition` field. **Import data from JSON file** replaces workouts as before, then asks before it adds the nutrition part. An older file without the field leaves nutrition as it is.
-- **Nutrition > More > Backup, export and import** makes `nutrition-YYYYMMDD.json`. Opening it adds what is new or newer by id. **Replace everything instead** is a separate choice and offers a backup first.
+- **Nutrition > More > Backup, export and import** makes `nutrition-YYYYMMDD.json`. Opening it adds what is new or newer by id. A switch chooses between the targets and settings in the file and the ones on this device. It starts on when this device has no targets. A shared recipe file can only be added. **Replace everything instead** is a separate choice and offers a backup first.
+- **Nutrition > More > Deleted items** puts back a deleted recipe, usual, food or tag.
 - The food log CSV has one row per entry: `id`, `date`, `time`, `meal`, `name`, `kind`, `ref_id`, `servings`, `grams`, `calories`, `protein_g`, `carbs_g`, `fat_g`, `fiber_g`, `saturated_fat_g`, `estimated`. An empty cell means unknown, not zero.
 - The workout CSV `liftosaur_YYYYMMDD.csv` did not change.
 - The GitHub sync in `docs/fork-sync.md` does not include nutrition. `snapshot/storage.json` holds workouts only.

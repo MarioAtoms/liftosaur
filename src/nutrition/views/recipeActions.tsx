@@ -11,7 +11,7 @@ import { File_download, Share_text } from "./files";
 import { Button, Heading } from "./ui";
 
 export function RecipeActions(props: { recipe: IRecipe; changed: boolean; onDeleted: () => void }): JSX.Element {
-  const { data, go, back, save, notify, newId } = useNutrition();
+  const { data, go, save, notify, newId } = useNutrition();
   const { recipe } = props;
   const write = (value: IRecipe, text: string): Promise<boolean> =>
     save([{ store: "recipes", key: value.id, value: { ...value, updatedAt: Date.now() } }], text);
@@ -23,11 +23,7 @@ export function RecipeActions(props: { recipe: IRecipe; changed: boolean; onDele
   };
   const remove = async (): Promise<void> => {
     if (await save(Draft_deleteWrites(data, recipe, Date.now()), `Deleted ${Recipe_displayName(recipe)}`)) {
-      if (recipe.versionOf != null) {
-        props.onDeleted();
-      } else {
-        back();
-      }
+      props.onDeleted();
     }
   };
   const past = Diary_entriesFor(data, "recipe", recipe.id);

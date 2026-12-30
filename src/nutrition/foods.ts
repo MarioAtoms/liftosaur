@@ -1,45 +1,49 @@
 import { Nutrients_scale, Nutrients_sum, Nutrients_total } from "./nutrients";
 import { IFood, IMealItem, INutritionData, INutritionTotal, IPortion, IRecipe, ISavedMeal } from "./types";
-import { Recipe_forPortion } from "./recipes";
+import { Recipe_forLogging, Recipe_forPortion } from "./recipes";
 
-const PLANT_WORDS =
-  /\b(soy|soya|oat|almond|coconut|rice|cashew|hemp|pea|vegan|plant|dairy[- ]free|non[- ]dairy|peanut|nut|sunflower|cocoa|shea|apple|body)\b/i;
-const DAIRY_WORDS =
-  /\b(milk|cheese|cheddar|mozzarella|parmesan|feta|cotija|queso|ricotta|yogh?urt|butter|ghee|cream|whey|casein|kefir|half[- ]and[- ]half|custard|tzatziki|paneer|lactose[- ]free)\b/i;
+const DAIRY =
+  "milk|milkshake|buttermilk|cheese|cheesecake|cheddar|mozzarella|parmesan|gouda|provolone|brie|camembert|gruyere|swiss cheese|feta|cotija|queso|ricotta|mascarpone|yogh?urt|skyr|quark|butter|ghee|cream|creamer|whey|casein|kefir|half[- ]and[- ]half|custard|tzatziki|paneer|lactose[- ]free";
+const PLANT =
+  "soy|soya|oat|almond|coconut|rice|cashew|hemp|pea|peanut|nut|walnut|hazelnut|macadamia|sunflower|seed|cocoa|shea|apple|pumpkin|cookie|body";
+const DAIRY_WORDS = new RegExp(`\\b(${DAIRY})\\b`, "i");
+const PLANT_DAIRY = new RegExp(`\\b(${PLANT})\\s+(?:\\w+\\s+)?(${DAIRY})s?\\b`, "gi");
+const NEVER_DAIRY = /\b(vegan|plant[- ]based|dairy[- ]free|non[- ]?dairy)\b/i;
+const NOT_DAIRY = /\b(butter (beans?|lettuce)|cream of tartar)\b/gi;
 
 export function Food_containsDairy(food: IFood): boolean {
   return food.dairy ?? Food_nameSuggestsDairy(`${food.name} ${food.brand ?? ""}`);
 }
 
-const PLANT_ONLY_PART =
-  /^(soy|oat|almond|coconut|rice|cashew|hemp|pea|vegan|plant[- ]based|dairy[- ]free|non[- ]?dairy)$/i;
+const PLANT_ONLY_PART = /^(soy|oat|almond|coconut|rice|cashew|hemp|pea)$/i;
 
 export function Food_nameSuggestsDairy(name: string): boolean {
   const parts = name.split(/[,;()]|\bwith\b|\band\b/i).map((part) => part.trim());
-  if (parts.some((part) => PLANT_ONLY_PART.test(part))) {
+  if (NEVER_DAIRY.test(name) || parts.some((part) => PLANT_ONLY_PART.test(part))) {
     return false;
   }
-  return parts.some((part) => DAIRY_WORDS.test(part) && !PLANT_WORDS.test(part));
+  return parts.some((part) => DAIRY_WORDS.test(part.replace(NOT_DAIRY, "").replace(PLANT_DAIRY, "")));
 }
 
 export function Food_servingLabel(food: IFood): string {
   return food.servingLabel ?? "serving";
 }
 
-export function Food_baseAmount(food: IFood): number {
-  return food.per === "serving" ? 1 : 100;
-}
-
 export function Food_forPortion(food: IFood, portion: IPortion): INutritionTotal {
-  return Nutrients_total(Nutrients_scale(food.nutrients, foodFactor(food, portion)));
+  const factor = Food_factor(food, portion);
+  return Nutrients_total(factor != null ? Nutrients_scale(food.nutrients, factor) : {});
 }
 
-function foodFactor(food: IFood, portion: IPortion): number {
+export function Food_canMeasure(food: IFood, portion: IPortion): boolean {
+  return Food_factor(food, portion) != null;
+}
+
+function Food_factor(food: IFood, portion: IPortion): number | undefined {
   if (food.per === "serving") {
     if (portion.servings != null) {
       return portion.servings;
     }
-    return food.servingGrams ? (portion.grams ?? 0) / food.servingGrams : 0;
+    return food.servingGrams != null && portion.grams != null ? portion.grams / food.servingGrams : undefined;
   }
   if (portion.grams != null) {
     return portion.grams / 100;
@@ -57,11 +61,15 @@ export function Food_defaultPortion(food: IFood): IPortion {
 
 export function MealItem_total(item: IMealItem, data: INutritionData): INutritionTotal {
   if (item.kind === "custom") {
-    return Nutrients_total(item.nutrients);
+    const total = Nutrients_total(item.nutrients);
+    return { ...total, unknown: [...new Set([...total.unknown, ...(item.unknown ?? [])])] };
   }
   if (item.kind === "recipe") {
-    const recipe = data.recipes[item.id];
-    return recipe == null ? Nutrients_total({}) : Recipe_forPortion(recipe, { servings: item.servings }, data.foods);
+    const base = data.recipes[item.id];
+    if (base == null) {
+      return Nutrients_total({});
+    }
+    return Recipe_forPortion(Recipe_forLogging(base, data.recipes), { servings: item.servings }, data.foods);
   }
   const food = data.foods[item.id];
   return food == null ? Nutrients_total({}) : Food_forPortion(food, { grams: item.grams, servings: item.servings });

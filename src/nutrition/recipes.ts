@@ -1,6 +1,26 @@
 import { Amount_convert, Amount_format, Amount_kind, Amount_toGrams, Amount_unitLabel } from "./amounts";
 import { Nutrients_known, Nutrients_scale, Nutrients_scaleTotal, Nutrients_sum, Nutrients_total } from "./nutrients";
-import { IFood, IIngredient, INutritionTotal, IPortion, IRecipe, NUTRIENT_KEYS } from "./types";
+import { IFood, IIngredient, IIngredientPart, INutritionTotal, IPortion, IRecipe, NUTRIENT_KEYS } from "./types";
+
+// A food known only by the serving, with no weight, keeps its amount in servings.
+function partFor(food: IFood, portion: IPortion): IIngredientPart {
+  if (portion.grams != null) {
+    return { foodId: food.id, grams: portion.grams };
+  }
+  const servings = portion.servings ?? 1;
+  return food.servingGrams != null
+    ? { foodId: food.id, grams: servings * food.servingGrams }
+    : { foodId: food.id, grams: 0, servings };
+}
+
+function partFactor(part: IIngredientPart, food: IFood): number | undefined {
+  if (food.per !== "serving") {
+    const grams =
+      part.servings == null ? part.grams : food.servingGrams != null ? part.servings * food.servingGrams : undefined;
+    return grams != null ? grams / 100 : undefined;
+  }
+  return part.servings ?? (food.servingGrams != null ? part.grams / food.servingGrams : undefined);
+}
 
 export function Ingredient_total(ingredient: IIngredient, foods: Record<string, IFood>): INutritionTotal {
   if (ingredient.nutrients != null) {
@@ -15,8 +35,8 @@ export function Ingredient_total(ingredient: IIngredient, foods: Record<string, 
       if (food == null) {
         return Nutrients_total({});
       }
-      const factor = food.per === "serving" ? part.grams / (food.servingGrams ?? 1) : part.grams / 100;
-      return Nutrients_total(Nutrients_scale(food.nutrients, factor));
+      const factor = partFactor(part, food);
+      return Nutrients_total(factor != null ? Nutrients_scale(food.nutrients, factor) : {});
     })
   );
 }
@@ -48,9 +68,15 @@ export function Recipe_perServing(recipe: IRecipe, foods: Record<string, IFood>)
 }
 
 export function Recipe_batchGrams(recipe: IRecipe): number {
-  return recipe.ingredients
-    .filter((ingredient) => !ingredient.sharing)
-    .reduce((sum, ingredient) => sum + ingredient.parts.reduce((memo, part) => memo + part.grams, 0), 0);
+  const counted = recipe.ingredients.filter((ingredient) => !ingredient.sharing);
+  if (counted.some((ingredient) => ingredient.parts.some((part) => part.servings != null))) {
+    return 0;
+  }
+  return counted.reduce((sum, ingredient) => sum + Ingredient_grams(ingredient), 0);
+}
+
+export function Recipe_canMeasure(recipe: IRecipe, portion: IPortion): boolean {
+  return portion.grams == null || Recipe_batchGrams(recipe) > 0;
 }
 
 export function Recipe_portionServings(recipe: IRecipe, portion: IPortion): number {
@@ -65,6 +91,11 @@ export function Recipe_forPortion(recipe: IRecipe, portion: IPortion, foods: Rec
   return Nutrients_scaleTotal(Recipe_perServing(recipe, foods), Recipe_portionServings(recipe, portion));
 }
 
+function scalePart(part: IIngredientPart, factor: number): IIngredientPart {
+  const scaled = { ...part, grams: part.grams * factor };
+  return part.servings != null ? { ...scaled, servings: part.servings * factor } : scaled;
+}
+
 export function Ingredient_scale(ingredient: IIngredient, factor: number): IIngredient {
   if (factor === 1) {
     return ingredient;
@@ -72,7 +103,7 @@ export function Ingredient_scale(ingredient: IIngredient, factor: number): IIngr
   const scaled: IIngredient = {
     ...ingredient,
     amount: ingredient.amount == null ? null : ingredient.amount * factor,
-    parts: ingredient.parts.map((part) => ({ ...part, grams: part.grams * factor })),
+    parts: ingredient.parts.map((part) => scalePart(part, factor)),
   };
   if (ingredient.amountMax != null) {
     scaled.amountMax = ingredient.amountMax * factor;
@@ -164,13 +195,13 @@ export function Ingredient_setAmount(
   if (ingredient.parts.length > 0) {
     const food = ingredient.parts.length === 1 ? foods[ingredient.parts[0].foodId] : undefined;
     const sameUnit = unit === ingredient.unit && ingredient.amount != null && ingredient.amount > 0;
-    const grams = sameUnit
-      ? (Ingredient_grams(ingredient) * amount) / (ingredient.amount as number)
-      : Amount_toGrams(amount, unit, food);
-    if (grams != null) {
+    const grams = Amount_toGrams(amount, unit, food);
+    if (sameUnit) {
+      next.parts = ingredient.parts.map((part) => scalePart(part, amount / (ingredient.amount as number)));
+    } else if (grams != null) {
       const total = Ingredient_grams(ingredient);
       next.parts = ingredient.parts.map((part) => ({
-        ...part,
+        foodId: part.foodId,
         grams: total > 0 ? (part.grams / total) * grams : grams / ingredient.parts.length,
       }));
     } else {
@@ -184,17 +215,22 @@ export function Ingredient_setAmount(
   return next;
 }
 
-export function Ingredient_swap(ingredient: IIngredient, food: IFood, grams?: number): IIngredient {
-  const weight = grams ?? Ingredient_grams(ingredient);
+function amountOf(part: IIngredientPart, food: IFood): { amount: number; unit: string } {
+  return part.servings != null
+    ? { amount: part.servings, unit: food.servingLabel ?? "serving" }
+    : { amount: part.grams, unit: "g" };
+}
+
+export function Ingredient_swap(ingredient: IIngredient, food: IFood, portion: IPortion): IIngredient {
+  const part = partFor(food, portion);
   const next: IIngredient = {
     id: ingredient.id,
     text: "",
     originalText: ingredient.originalText ?? ingredient.text,
-    amount: weight,
-    unit: "g",
+    ...amountOf(part, food),
     name: Food_shortName(food),
     department: food.department ?? ingredient.department,
-    parts: [{ foodId: food.id, grams: weight }],
+    parts: [part],
   };
   if (ingredient.preparation != null) {
     next.preparation = ingredient.preparation;
@@ -206,15 +242,15 @@ export function Ingredient_swap(ingredient: IIngredient, food: IFood, grams?: nu
   return next;
 }
 
-export function Ingredient_fromFood(id: string, food: IFood, grams: number): IIngredient {
+export function Ingredient_fromFood(id: string, food: IFood, portion: IPortion): IIngredient {
+  const part = partFor(food, portion);
   const ingredient: IIngredient = {
     id,
     text: "",
-    amount: grams,
-    unit: "g",
+    ...amountOf(part, food),
     name: Food_shortName(food),
     department: food.department ?? "Other",
-    parts: [{ foodId: food.id, grams }],
+    parts: [part],
   };
   ingredient.text = Ingredient_describe(ingredient);
   return ingredient;
@@ -246,6 +282,16 @@ export function Recipe_versions(recipe: IRecipe, recipes: Record<string, IRecipe
 export function Recipe_forLogging(recipe: IRecipe, recipes: Record<string, IRecipe>): IRecipe {
   const version = recipe.defaultVersionId != null ? recipes[recipe.defaultVersionId] : undefined;
   return version != null && version.deletedAt == null ? version : recipe;
+}
+
+export function Recipe_rootId(recipe: IRecipe): string {
+  return recipe.versionOf ?? recipe.id;
+}
+
+// Versions sit under their original, so one whose original was deleted has to stand on its own.
+export function Recipe_isListed(recipe: IRecipe, recipes: Record<string, IRecipe>): boolean {
+  const root = recipe.versionOf != null ? recipes[recipe.versionOf] : undefined;
+  return recipe.versionOf == null || root == null || root.deletedAt != null;
 }
 
 export function Recipe_displayName(recipe: IRecipe): string {

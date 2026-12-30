@@ -12,7 +12,7 @@ export function SaveMealSheet(props: { name: string; entries: ILogEntry[]; onClo
     const meal: ISavedMeal = {
       id: newId(),
       name: name.trim(),
-      items: Diary_toMealItems(props.entries),
+      items: Diary_toMealItems(props.entries, data),
       order: Object.keys(data.meals).length,
       origin: "custom",
       updatedAt: Date.now(),

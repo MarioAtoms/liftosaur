@@ -31,12 +31,18 @@ export function PortionText_units(data: INutritionData, kind: ITargetKind, id: s
   return units;
 }
 
+function exactText(value: number, unit?: string): string {
+  const text = Amount_format(value, unit);
+  const shown = Amount_parse(text);
+  return shown != null && Math.abs(shown - value) < 0.002 ? text : String(Number(value.toFixed(2)));
+}
+
 export function PortionText_start(units: IPortionUnit[], portion: IPortion): { text: string; unit: string } {
   if (portion.grams != null && units.some((unit) => unit.id === "g")) {
-    return { text: Amount_format(portion.grams, "g"), unit: "g" };
+    return { text: exactText(portion.grams, "g"), unit: "g" };
   }
   if (portion.servings != null && units.some((unit) => unit.id === "serving")) {
-    return { text: Amount_format(portion.servings), unit: "serving" };
+    return { text: exactText(portion.servings), unit: "serving" };
   }
   return { text: "", unit: units[0]?.id ?? "serving" };
 }

@@ -23,6 +23,10 @@ export interface IActionStamp {
   entryIds: string[];
 }
 
+export function Once_isRepeat(stamp: IActionStamp | undefined, now: number, windowMs: number): stamp is IActionStamp {
+  return stamp != null && Math.abs(now - stamp.at) < windowMs;
+}
+
 export type IOnceResult = { status: "done" } | { status: "duplicate"; entryIds: string[]; at: number };
 
 export interface INutritionDb {
@@ -146,7 +150,7 @@ export function NutritionDb_indexedDb(factory: IDBFactory): INutritionDb {
         };
         previous.onsuccess = () => {
           const stamp = previous.result as IActionStamp | undefined;
-          if (stamp == null || Math.abs(now - stamp.at) >= windowMs) {
+          if (!Once_isRepeat(stamp, now, windowMs)) {
             save();
             return;
           }

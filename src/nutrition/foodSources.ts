@@ -1,3 +1,4 @@
+import Papa from "papaparse";
 import { Food_nameSuggestsDairy } from "./foods";
 import { Search_score, Search_words } from "./foodSearch";
 import { Nutrients_known } from "./nutrients";
@@ -183,6 +184,10 @@ export function Off_row(columns: string[], cells: string[]): IFood | undefined {
   });
 }
 
+function splitCsvLine(line: string): string[] {
+  return Papa.parse<string[]>(line, { delimiter: "," }).data[0] ?? [];
+}
+
 export async function Off_readExport(
   chunks: AsyncIterable<string>,
   filter: string,
@@ -197,14 +202,16 @@ export async function Off_readExport(
   const take = (line: string): void => {
     if (columns == null) {
       separator = line.includes("\t") ? "\t" : ",";
-      columns = line.replace(/^\uFEFF/, "").split(separator);
+      const header = line.replace(/^\uFEFF/, "");
+      columns = separator === "," ? splitCsvLine(header) : header.split(separator);
       if (!columns.includes("code") || !columns.includes("product_name")) {
         throw new Error("This isn't an Open Food Facts export. It needs code and product_name columns.");
       }
       return;
     }
     read += 1;
-    const food = line === "" ? undefined : Off_row(columns, line.split(separator));
+    const cells = separator === "," ? splitCsvLine(line) : line.split(separator);
+    const food = line === "" ? undefined : Off_row(columns, cells);
     if (
       food != null &&
       food.nutrients.calories != null &&

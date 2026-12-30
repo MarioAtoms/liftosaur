@@ -1,11 +1,13 @@
 import { JSX, useState } from "react";
 import { Amount_format, Amount_parse } from "../amounts";
+import { Food_containsDairy } from "../foods";
 import { Nutrients_formatWithUnit } from "../nutrients";
 import { Draft_swap } from "../recipeDraft";
 import { Recipe_perServing } from "../recipes";
 import { Swap_defaultGrams, Swap_ideas } from "../swaps";
-import { IFood, IIngredient, IRecipe } from "../types";
+import { IFood, IIngredient, IPortion, IRecipe } from "../types";
 import { useNutrition } from "./context";
+import { DairyNote } from "./dairyNote";
 import { FoodPicker } from "./foodPicker";
 import { NutrientGrid } from "./macros";
 import { Button, NumberField, Sheet, Stack } from "./ui";
@@ -13,7 +15,7 @@ import { Button, NumberField, Sheet, Stack } from "./ui";
 export function SwapSheet(props: {
   recipe: IRecipe;
   ingredient: IIngredient;
-  onSwap: (food: IFood, grams: number) => void;
+  onSwap: (food: IFood, portion: IPortion) => void;
   onClose: () => void;
 }): JSX.Element {
   const { data } = useNutrition();
@@ -62,10 +64,19 @@ export function SwapSheet(props: {
             {ready && (
               <div>
                 <p className="mb-1 text-xs text-text-secondary">Per serving after the swap</p>
-                <NutrientGrid total={Recipe_perServing(Draft_swap(recipe, ingredient.id, food, grams), data.foods)} />
+                <NutrientGrid
+                  total={Recipe_perServing(Draft_swap(recipe, ingredient.id, food, { grams }), data.foods)}
+                />
               </div>
             )}
-            <Button name="swap-submit" kind="primary" wide disabled={!ready} onClick={() => props.onSwap(food, grams!)}>
+            <DairyNote name={food.name} dairy={Food_containsDairy(food)} />
+            <Button
+              name="swap-submit"
+              kind="primary"
+              wide
+              disabled={!ready}
+              onClick={() => props.onSwap(food, { grams })}
+            >
               Swap it
             </Button>
             <Button name="swap-back" kind="quiet" wide onClick={() => setFood(undefined)}>

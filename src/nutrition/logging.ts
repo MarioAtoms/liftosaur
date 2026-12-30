@@ -27,7 +27,7 @@ export function Log_plan(
   }
   const writes: INutritionWrite[] = [{ store: "logs", key: entry.id, value: entry }];
   if (request.portion != null && !entry.adjusted) {
-    writes.push(...Log_rememberPortion(data, request.kind, request.id, request.portion, options.savePortionAs));
+    writes.push(...Log_rememberPortion(data, request.kind, entry.refId!, request.portion, options.savePortionAs));
   }
   return { type: "write", entry, writes };
 }

@@ -39,6 +39,7 @@ export interface IFood {
 export interface IIngredientPart {
   foodId: string;
   grams: number;
+  servings?: number;
 }
 
 export interface IPackageSize {
@@ -108,7 +109,7 @@ export interface IRecipe {
 export type IMealItem =
   | { kind: "food"; id: string; grams?: number; servings?: number }
   | { kind: "recipe"; id: string; servings: number }
-  | { kind: "custom"; name: string; nutrients: INutrients };
+  | { kind: "custom"; name: string; nutrients: INutrients; unknown?: INutrientKey[] };
 
 export interface ISavedPortion {
   name: string;
@@ -150,6 +151,7 @@ export interface ILogEntry {
   containsRice?: boolean;
   adjusted?: boolean;
   via: "tap" | "nfc" | "link" | "copy" | "import";
+  updatedAt?: number;
 }
 
 export type IDayTypeId = "default" | "training" | "walking" | "rest";
@@ -158,6 +160,7 @@ export interface IDayRecord {
   date: string;
   dayType?: IDayTypeId;
   excluded?: boolean;
+  updatedAt?: number;
 }
 
 export interface IRange {
@@ -190,6 +193,7 @@ export interface INfcTag {
   writtenAt?: number;
   lastUsedAt?: number;
   deletedAt?: number;
+  updatedAt?: number;
 }
 
 export type ILinkScreen =
@@ -233,6 +237,7 @@ export interface IPlannedMeal {
   sectionId: string;
   recipeId: string;
   servings: number;
+  updatedAt?: number;
 }
 
 export type IRecipeSort = "name" | "protein" | "calories" | "time" | "favorites" | "recent";
@@ -295,6 +300,7 @@ export interface INutritionSettings {
   backupReminder: boolean;
   lastBackupAt?: number;
   backupSnoozedAt?: number;
+  updatedAt?: number;
 }
 
 export interface INutritionMeta {

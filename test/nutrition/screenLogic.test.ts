@@ -78,7 +78,7 @@ describe("Nutrition logging from a screen", () => {
     const { data } = await seededStore();
     const recipe = data.recipes[CHICKEN_RICE];
     const ingredient = recipe.ingredients.find((item) => item.parts[0]?.foodId === "chicken")!;
-    const changed = Draft_swap(recipe, ingredient.id, data.foods.tofu, 100);
+    const changed = Draft_swap(recipe, ingredient.id, data.foods.tofu, { grams: 100 });
     const plan = Log_plan(
       data,
       { kind: "recipe", id: recipe.id, recipe: changed, portion: { servings: 1 }, via: "tap" },
@@ -96,7 +96,7 @@ describe("Nutrition recipe drafts", () => {
     const { data } = await seededStore();
     const recipe = data.recipes[CHICKEN_RICE];
     const chicken = recipe.ingredients.find((item) => item.parts[0]?.foodId === "chicken")!;
-    const draft = Draft_swap(recipe, chicken.id, data.foods.tofu, 100);
+    const draft = Draft_swap(recipe, chicken.id, data.foods.tofu, { grams: 100 });
     const saved = Store_apply(
       data,
       Draft_versionWrites(data, draft, { id: "v1", name: "Tofu", makeDefault: true }, NOON)

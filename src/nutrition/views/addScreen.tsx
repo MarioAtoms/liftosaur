@@ -1,10 +1,18 @@
 import { JSX, useDeferredValue, useState } from "react";
-import { Diary_recent, Diary_visibleSections } from "../diary";
-import { Diary_total } from "../diary";
+import {
+  Diary_copy,
+  Diary_lastPortion,
+  Diary_recent,
+  Diary_total,
+  Diary_visibleSections,
+  Food_usualPortion,
+} from "../diary";
 import { EMPTY_RECIPE_FILTER, Search_foods, Search_meals, Search_recipes } from "../foodSearch";
-import { LocalDay_label, LocalDay_of } from "../localDay";
+import { LocalDay_label } from "../localDay";
+import { Log_time } from "../logging";
 import { Food_defaultPortion, Food_forPortion, Meal_quickPortion } from "../foods";
 import { Portion_label } from "../amounts";
+import { Recipe_displayName } from "../recipes";
 import { IFood, ILogEntry, INutritionTotal, IPortion, ITargetKind } from "../types";
 import { BarcodeSheet } from "./barcodeSheet";
 import { useNutrition } from "./context";
@@ -14,6 +22,8 @@ import { QuickAddSheet } from "./quickAddSheet";
 import { Button, Chip, ChipRow, Empty, Field, Heading, IconButton } from "./ui";
 import { useLibrary } from "./useLibrary";
 import { useLogFlow } from "./useLogFlow";
+import { useOneAtATime } from "./useOneAtATime";
+import { useToday } from "./useToday";
 
 type IAddTab = "all" | "recents" | "usuals" | "recipes" | "foods";
 const TABS: [IAddTab, string][] = [
@@ -32,10 +42,12 @@ interface IRow {
   total?: INutritionTotal;
   portion?: IPortion;
   imported?: IFood;
+  copyOf?: ILogEntry;
 }
 
 export function AddScreen(props: { date: string; sectionId: string }): JSX.Element {
-  const { data, go, save } = useNutrition();
+  const { data, go, save, newId } = useNutrition();
+  const today = useToday();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<IAddTab>("all");
   const [sectionId, setSectionId] = useState(props.sectionId);
@@ -43,18 +55,28 @@ export function AddScreen(props: { date: string; sectionId: string }): JSX.Eleme
   const flow = useLogFlow({ date: props.date, sectionId });
   const search = useDeferredValue(query);
   const { recents, meals, recipes, foods } = useResults(search, tab);
+  const { once } = useOneAtATime();
+  const copy = async (entry: ILogEntry): Promise<void> => {
+    const now = Log_time(props.date, Date.now());
+    const [value] = Diary_copy([entry], props.date, newId, now);
+    await save([{ store: "logs", key: value.id, value: { ...value, sectionId } }], `Logged ${value.name}`);
+  };
   const open = async (row: IRow): Promise<void> => {
+    if (row.copyOf != null) {
+      await once(() => copy(row.copyOf!));
+      return;
+    }
     if (row.imported != null && !(await save([{ store: "foods", key: row.id, value: row.imported }]))) {
       return;
     }
     flow.choose({ kind: row.kind, id: row.id }, row.portion);
   };
   const oneTap = (row: IRow): Promise<void> =>
-    row.imported != null ? open(row) : flow.log({ kind: row.kind, id: row.id });
+    row.imported != null || row.copyOf != null ? open(row) : flow.log({ kind: row.kind, id: row.id }, row.portion);
   const empty = recents.length + meals.length + recipes.length + foods.length === 0;
   return (
     <div className="pb-8">
-      <p className="text-sm text-text-secondary">{LocalDay_label(props.date, LocalDay_of(Date.now()))}</p>
+      <p className="text-sm text-text-secondary">{LocalDay_label(props.date, today)}</p>
       <ChipRow label="Meal">
         {Diary_visibleSections(data.settings.sections).map((section) => (
           <Chip
@@ -124,7 +146,9 @@ function useResults(query: string, tab: IAddTab): Record<"recents" | "meals" | "
   const searching = query.trim() !== "";
   const wants = (name: IAddTab): boolean => tab === name || tab === "all";
   const limit = tab === "all" ? 6 : 60;
-  const recentEntries = wants("recents") && (!searching || tab === "recents") ? Diary_recent(data, 60) : [];
+  const everyRecent = Diary_recent(data, Infinity);
+  const recentEntries = wants("recents") && (!searching || tab === "recents") ? everyRecent.slice(0, 60) : [];
+  const lastFoods = new Map(everyRecent.filter((entry) => entry.kind === "food").map((entry) => [entry.refId, entry]));
   const text = query.trim().toLowerCase();
   const wantsFoods = wants("foods") && (searching || tab === "foods");
   const search = { dairyFreeFirst: data.settings.dairyFreeFirst, limit };
@@ -149,6 +173,7 @@ function useResults(query: string, tab: IAddTab): Record<"recents" | "meals" | "
         detail: Portion_label(entry.portion),
         total: entry,
         portion: entry.portion,
+        copyOf: entry.adjusted ? entry : undefined,
       })),
     meals: (wants("usuals") ? Search_meals(Object.values(data.meals), query) : []).slice(0, limit).map((meal) => {
       const portion = Meal_quickPortion(meal);
@@ -161,22 +186,26 @@ function useResults(query: string, tab: IAddTab): Record<"recents" | "meals" | "
     )
       .slice(0, limit)
       .map((recipe) => {
-        const total = Diary_total(data, "recipe", recipe.id, { servings: 1 });
-        return { kind: "recipe", id: recipe.id, name: recipe.name, detail: "1 serving", total };
+        const portion = Diary_lastPortion(data, "recipe", recipe.id);
+        const total = Diary_total(data, "recipe", recipe.id, portion);
+        const name = Recipe_displayName(recipe);
+        return { kind: "recipe", id: recipe.id, name, detail: Portion_label(portion), total, portion };
       }),
-    foods: [...own.map((food) => foodRow(food)), ...imported.map((food) => foodRow(food, true))],
+    foods: [
+      ...own.map((food) => foodRow(food, Food_usualPortion(food, lastFoods.get(food.id)))),
+      ...imported.map((food) => ({ ...foodRow(food, Food_defaultPortion(food)), imported: food })),
+    ],
   };
 }
 
-function foodRow(food: IFood, imported: boolean = false): IRow {
-  const portion = Food_defaultPortion(food);
+function foodRow(food: IFood, portion: IPortion): IRow {
   return {
     kind: "food",
     id: food.id,
     name: food.name,
     detail: Portion_label(portion, food.servingLabel),
     total: Food_forPortion(food, portion),
-    ...(imported ? { imported: food, portion } : {}),
+    portion,
   };
 }
 

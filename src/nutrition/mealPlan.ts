@@ -1,4 +1,5 @@
 import { LocalDay_add, LocalDay_range } from "./localDay";
+import { Recipe_rootId } from "./recipes";
 import { SEED_ROTATION } from "./seed";
 import { INutritionData, INutritionWrite, IPlannedMeal } from "./types";
 
@@ -6,7 +7,31 @@ export function Plan_forDay(data: INutritionData, date: string): IPlannedMeal[] 
   const order = new Map(data.settings.sections.map((section, index) => [section.id, index]));
   return Object.values(data.plan)
     .filter((meal) => meal.date === date && data.recipes[meal.recipeId] != null)
+    .filter((meal) => data.recipes[meal.recipeId].deletedAt == null)
     .sort((a, b) => (order.get(a.sectionId) ?? 99) - (order.get(b.sectionId) ?? 99) || a.id.localeCompare(b.id));
+}
+
+export function Plan_eaten(data: INutritionData, date: string): Set<string> {
+  const planned = Plan_forDay(data, date);
+  const left = Object.values(data.logs).filter((entry) => entry.date === date && entry.kind === "recipe");
+  const eaten = new Set<string>();
+  for (const sameSection of [true, false]) {
+    for (const meal of planned.filter((row) => !eaten.has(row.id))) {
+      const index = left.findIndex(
+        (entry) => rootOf(data, entry.refId) === meal.recipeId && (!sameSection || entry.sectionId === meal.sectionId)
+      );
+      if (index >= 0) {
+        eaten.add(meal.id);
+        left.splice(index, 1);
+      }
+    }
+  }
+  return eaten;
+}
+
+function rootOf(data: INutritionData, recipeId: string | undefined): string | undefined {
+  const recipe = recipeId != null ? data.recipes[recipeId] : undefined;
+  return recipe != null ? Recipe_rootId(recipe) : recipeId;
 }
 
 export function Plan_addRotation(data: INutritionData, from: string, newId: () => string): INutritionWrite[] {

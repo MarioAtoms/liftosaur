@@ -3,9 +3,11 @@ import {
   NutritionLaunch_capture,
   NutritionLaunch_holdsModals,
   NutritionLaunch_isAvailable,
+  NutritionLaunch_keepForReload,
   NutritionLaunch_releaseModals,
   NutritionLaunch_subscribe,
 } from "./launch";
+import type { IHistoryRecord } from "../types";
 import { useNutritionPrefs } from "./usePrefs";
 import type { INutritionHost } from "./views/context";
 
@@ -18,7 +20,12 @@ export function NutritionEntry_start(href: string): void {
   if (link == null) {
     return;
   }
-  import("./boot").then((boot) => boot.Boot_run(link)).catch(NutritionLaunch_releaseModals);
+  import("./boot")
+    .then((boot) => boot.Boot_run(link))
+    .catch(() => {
+      NutritionLaunch_keepForReload(href);
+      NutritionLaunch_releaseModals();
+    });
 }
 
 export function useNutritionHoldsModals(): boolean {
@@ -74,7 +81,7 @@ export function NutritionScreen(props: { host: INutritionHost }): JSX.Element {
   );
 }
 
-export function NutritionHomeCard(props: { workoutDays: Set<string>; onOpen: () => void }): JSX.Element | null {
+export function NutritionHomeCard(props: { history: IHistoryRecord[]; onOpen: () => void }): JSX.Element | null {
   const { showOnHome } = useNutritionPrefs();
   if (!NutritionLaunch_isAvailable() || !showOnHome) {
     return null;

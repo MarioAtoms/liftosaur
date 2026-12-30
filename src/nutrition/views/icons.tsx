@@ -131,15 +131,6 @@ export function IconSwapArrows(props: IIconProps): JSX.Element {
   );
 }
 
-export function IconSearch(props: IIconProps): JSX.Element {
-  return (
-    <Icon {...props}>
-      <circle cx="11" cy="11" r="6" />
-      <path d="m15.5 15.5 4.5 4.5" />
-    </Icon>
-  );
-}
-
 export function IconCheck(props: IIconProps): JSX.Element {
   return (
     <Icon {...props}>

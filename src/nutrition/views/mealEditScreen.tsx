@@ -12,6 +12,7 @@ import { FoodPicker } from "./foodPicker";
 import { MacroLine, NutrientGrid } from "./macros";
 import { NutrientFields } from "./nutrientFields";
 import { RecipePicker } from "./recipePicker";
+import { useUnsaved } from "./unsaved";
 import { WeightPortions } from "./weightPortions";
 import { Button, Empty, Field, Heading, NumberField, Select, Sheet, Stack, Toggle } from "./ui";
 
@@ -25,16 +26,24 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
   const [meal, setMeal] = useState<ISavedMeal>(() => existing ?? emptyMeal(newId(), Object.keys(data.meals).length));
   const [form, setForm] = useState(() => NutrientForm_text(meal.override ?? {}));
   const [adding, setAdding] = useState<"food" | "recipe">();
+  const snapshot = JSON.stringify([meal, form]);
+  const [start] = useState(snapshot);
+  const saved = useUnsaved(snapshot !== start);
   if (props.id != null && (existing == null || existing.deletedAt != null)) {
     return <Empty>This usual was deleted.</Empty>;
   }
   const change = (next: Partial<ISavedMeal>): void => setMeal({ ...meal, ...next });
   const manual = meal.override != null;
   const weighed = Meal_needsWeight(meal);
-  const ready: ISavedMeal = { ...meal, name: meal.name.trim(), override: manual ? NutrientForm_read(form) : undefined };
+  const ready: ISavedMeal = {
+    ...meal,
+    name: meal.name.trim(),
+    override: manual ? NutrientForm_read(form, meal.override) : undefined,
+  };
   const portion = Meal_quickPortion(ready);
   const write = async (value: ISavedMeal, text: string): Promise<void> => {
     if (await save([{ store: "meals", key: meal.id, value: { ...value, updatedAt: Date.now() } }], text)) {
+      saved();
       back();
     }
   };
@@ -97,7 +106,7 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
             onChange={(on) => {
               const total = Meal_forPortion({ ...meal, override: undefined }, { servings: 1 }, data);
               setForm(NutrientForm_text(on ? total.nutrients : {}));
-              change({ override: on ? {} : undefined });
+              change({ override: on ? total.nutrients : undefined });
             }}
           />
           <div className="mt-3">
@@ -144,7 +153,7 @@ export function MealEditScreen(props: { id?: string }): JSX.Element {
       </div>
       {adding === "food" && (
         <Sheet title="Add a food" name="meal-food-sheet" onClose={() => setAdding(undefined)}>
-          <FoodPicker action="Add" onPick={(food, _grams, amount) => add({ kind: "food", id: food.id, ...amount })} />
+          <FoodPicker action="Add" onPick={(food, amount) => add({ kind: "food", id: food.id, ...amount })} />
         </Sheet>
       )}
       {adding === "recipe" && (

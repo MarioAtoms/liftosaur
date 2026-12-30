@@ -1,10 +1,10 @@
 import { JSX, useMemo, useState } from "react";
-import { Swap_dairyIdea } from "../swaps";
 import { Target_containsDairy } from "../foods";
 import { Diary_total, Diary_visibleSections } from "../diary";
 import { PortionText_parse, PortionText_start, PortionText_step, PortionText_units } from "../portionText";
 import { IPortion, IRecipe, ITargetKind } from "../types";
 import { useNutrition } from "./context";
+import { DairyNote } from "./dairyNote";
 import { NutrientGrid } from "./macros";
 import { Button, Chip, ChipRow, NumberField, Row, Select, Sheet, Stack } from "./ui";
 
@@ -120,9 +120,7 @@ export function PortionSheet(props: IProps): JSX.Element {
               <PortionName value={saveAs} onText={setSaveAs} />
             </Row>
           )}
-          {data.settings.dairyFreeFirst && Target_containsDairy(props.kind, props.id, data) && (
-            <DairyNote name={props.title} />
-          )}
+          <DairyNote name={props.title} dairy={Target_containsDairy(props.kind, props.id, data)} />
           {total != null && <NutrientGrid total={total} />}
           <Button name="portion-submit" kind="primary" wide disabled={portion == null} onClick={submit}>
             {props.action}
@@ -130,15 +128,6 @@ export function PortionSheet(props: IProps): JSX.Element {
         </Stack>
       </form>
     </Sheet>
-  );
-}
-
-function DairyNote(props: { name: string }): JSX.Element {
-  const idea = Swap_dairyIdea(props.name);
-  return (
-    <p className="text-sm text-text-secondary" data-testid="dairy-note">
-      This contains dairy.{idea != null ? ` The recipe book swaps in: ${idea.instead}.` : ""}
-    </p>
   );
 }
 

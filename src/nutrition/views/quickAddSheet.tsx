@@ -5,9 +5,11 @@ import { NutrientForm_read, NutrientForm_text } from "../nutrientForm";
 import { useNutrition } from "./context";
 import { NutrientFields } from "./nutrientFields";
 import { Button, Field, Select, Sheet, Stack } from "./ui";
+import { useOneAtATime } from "./useOneAtATime";
 
 export function QuickAddSheet(props: { date: string; sectionId: string; onClose: () => void }): JSX.Element {
   const { data, save, newId } = useNutrition();
+  const { once } = useOneAtATime();
   const [name, setName] = useState("");
   const [form, setForm] = useState(() => NutrientForm_text({}));
   const [sectionId, setSectionId] = useState(props.sectionId);
@@ -31,7 +33,13 @@ export function QuickAddSheet(props: { date: string; sectionId: string; onClose:
           options={Diary_visibleSections(data.settings.sections).map((section) => [section.id, section.name])}
           onChange={setSectionId}
         />
-        <Button name="quick-submit" kind="primary" wide disabled={Object.keys(nutrients).length === 0} onClick={submit}>
+        <Button
+          name="quick-submit"
+          kind="primary"
+          wide
+          disabled={Object.keys(nutrients).length === 0}
+          onClick={() => once(submit)}
+        >
           Log it
         </Button>
       </Stack>

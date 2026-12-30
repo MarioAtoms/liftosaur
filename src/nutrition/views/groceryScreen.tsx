@@ -19,6 +19,7 @@ import { useNutrition } from "./context";
 import { DepartmentSheet } from "./departmentSheet";
 import { File_download, Share_text, Text_copy } from "./files";
 import { GroceryBuilder } from "./groceryBuilder";
+import { SavedField } from "./savedField";
 import { Button, Empty, Field, Heading, Row, Select, Sheet, Stack, Toggle } from "./ui";
 
 export function GroceryScreen(): JSX.Element {
@@ -214,7 +215,12 @@ function ItemSheet(props: { item: IGroceryItem; onClose: () => void }): JSX.Elem
   return (
     <Sheet title={item.name} name="grocery-item-sheet" onClose={props.onClose}>
       <Stack>
-        <Field label="Name" name="grocery-item-name" value={item.name} onText={(name) => change({ name })} />
+        <SavedField
+          label="Name"
+          name="grocery-item-name"
+          value={item.name}
+          onSave={(name) => name.trim() !== "" && change({ name: name.trim() })}
+        />
         <Select
           label="Department"
           name="grocery-item-department"

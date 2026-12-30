@@ -1,5 +1,6 @@
 import { Food_containsDairy, Meal_needsWeight, Recipe_containsDairy } from "./foods";
 import { Diary_total } from "./diary";
+import { Recipe_isListed } from "./recipes";
 import { Nutrients_known } from "./nutrients";
 import { Target_goal } from "./targets";
 import { INutrients, INutritionData, INutritionTotal, IPortion, ITargetKind, ITargets } from "./types";
@@ -57,7 +58,7 @@ function score(row: ISuggestion & { favorite?: boolean }, proteinLeft: number): 
 function candidates(data: INutritionData): (ISuggestion & { favorite?: boolean })[] {
   const skipDairy = data.settings.dairyFreeFirst;
   const recipes = Object.values(data.recipes)
-    .filter((recipe) => recipe.deletedAt == null && !recipe.archived && recipe.versionOf == null)
+    .filter((recipe) => recipe.deletedAt == null && !recipe.archived && Recipe_isListed(recipe, data.recipes))
     .filter((recipe) => !skipDairy || !Recipe_containsDairy(recipe, data.foods))
     .map((recipe) => {
       const portion = { servings: 1 };

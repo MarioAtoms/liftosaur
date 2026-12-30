@@ -8,6 +8,7 @@ import {
   Recipe_displayName,
   Recipe_forLogging,
   Recipe_perServing,
+  Recipe_rootId,
   Recipe_scale,
   Recipe_versions,
 } from "../recipes";
@@ -19,6 +20,7 @@ import { IngredientList } from "./ingredientList";
 import { RecipeActions } from "./recipeActions";
 import { FavoriteButton } from "./recipesScreen";
 import { Button, Card, Chip, ChipRow, Empty, Heading, NumberField, Row, Stack } from "./ui";
+import { useUnsaved } from "./unsaved";
 import { useLogFlow } from "./useLogFlow";
 import { VersionSheet } from "./versionSheet";
 
@@ -32,15 +34,17 @@ export function RecipeScreen(props: { id: string }): JSX.Element {
 }
 
 function RecipeDetail(props: { opened: IRecipe }): JSX.Element {
-  const { data, go, save } = useNutrition();
+  const { data, go, back, save } = useNutrition();
   const [chosenId, setChosenId] = useState<string>();
   const used = Recipe_forLogging(props.opened, data.recipes);
   const chosen = chosenId != null ? data.recipes[chosenId] : undefined;
   const recipe = chosen != null && chosen.deletedAt == null ? chosen : used;
-  const root = data.recipes[recipe.versionOf ?? recipe.id] ?? recipe;
+  const original = data.recipes[Recipe_rootId(recipe)];
+  const root = original != null && original.deletedAt == null ? original : recipe;
   const [draft, setDraft] = useState<IRecipe>();
   const [servingsText, setServingsText] = useState("");
   const [versionSheet, setVersionSheet] = useState(false);
+  useUnsaved(draft != null);
   const now = Date.now();
   const flow = useLogFlow({ date: LocalDay_of(now), sectionId: Diary_sectionAt(data.settings.sections, now) });
   const servings = Amount_parse(servingsText) ?? recipe.servings;
@@ -56,6 +60,13 @@ function RecipeDetail(props: { opened: IRecipe }): JSX.Element {
   const logDraft = (): void => {
     const changed = { ...draft!, versionName: "changed once" };
     flow.choose({ kind: "recipe", id: recipe.id, recipe: changed }, { servings: 1 });
+  };
+  const deleted = (): void => {
+    if (root.id === recipe.id) {
+      back();
+    } else {
+      setChosenId(root.id);
+    }
   };
   return (
     <div className="pb-8" data-testid="recipe-detail">
@@ -164,7 +175,7 @@ function RecipeDetail(props: { opened: IRecipe }): JSX.Element {
       )}
       {recipe.tags.length > 0 && <p className="mt-4 text-sm text-text-secondary">Tags: {recipe.tags.join(", ")}</p>}
       <Source recipe={recipe} />
-      <RecipeActions recipe={recipe} changed={Draft_isChanged(recipe)} onDeleted={() => setChosenId(root.id)} />
+      <RecipeActions recipe={recipe} changed={Draft_isChanged(recipe)} onDeleted={deleted} />
       <p className="mt-6 text-xs text-text-secondary">{SEED_DISCLAIMER}</p>
       {flow.element}
       {versionSheet && draft != null && (
@@ -212,7 +223,7 @@ function Versions(props: {
         ))}
       </ChipRow>
       <div className="flex gap-2">
-        {!isDefault && (
+        {!isDefault && root.versionOf == null && (
           <Button name="version-default" small onClick={setDefault}>
             Log this one by default
           </Button>

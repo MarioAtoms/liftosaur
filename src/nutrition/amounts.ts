@@ -33,35 +33,6 @@ const GRAMS_PER_UNIT: Record<string, number> = {
 export const VOLUME_UNITS = Object.keys(ML_PER_UNIT);
 export const WEIGHT_UNITS = Object.keys(GRAMS_PER_UNIT);
 
-const UNIT_ALIASES: Record<string, string> = {
-  teaspoon: "tsp",
-  teaspoons: "tsp",
-  tablespoon: "tbsp",
-  tablespoons: "tbsp",
-  cups: "cup",
-  gram: "g",
-  grams: "g",
-  kilogram: "kg",
-  kilograms: "kg",
-  ounce: "oz",
-  ounces: "oz",
-  pound: "lb",
-  pounds: "lb",
-  lbs: "lb",
-  milliliter: "ml",
-  milliliters: "ml",
-  liter: "l",
-  liters: "l",
-  cans: "can",
-  slices: "slice",
-  items: "item",
-};
-
-export function Amount_unit(raw: string): string {
-  const unit = raw.trim().toLowerCase();
-  return UNIT_ALIASES[unit] ?? unit;
-}
-
 export function Amount_kind(unit: string | null): "volume" | "weight" | "other" {
   if (unit == null) {
     return "other";
@@ -147,8 +118,13 @@ export function Amount_format(value: number, unit?: string | null): string {
   return trimNumber(value);
 }
 
+export function Amount_plainNumber(raw: string): string {
+  const text = raw.trim();
+  return /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", ".");
+}
+
 export function Amount_parse(raw: string): number | undefined {
-  const text = raw.trim().replace(",", ".");
+  const text = Amount_plainNumber(raw);
   if (text === "") {
     return undefined;
   }
@@ -167,7 +143,14 @@ export function Amount_parse(raw: string): number | undefined {
   return Number(text);
 }
 
-const PLURALS: Record<string, string> = { cup: "cups", can: "cans", slice: "slices", leaf: "leaves", scoop: "scoops" };
+const PLURALS: Record<string, string> = {
+  cup: "cups",
+  can: "cans",
+  slice: "slices",
+  leaf: "leaves",
+  scoop: "scoops",
+  serving: "servings",
+};
 
 export function Amount_unitLabel(unit: string | null, amount: number): string {
   if (unit == null || unit === "item" || unit === "to taste") {

@@ -1,20 +1,25 @@
-import { JSX, useEffect } from "react";
+import { JSX, useEffect, useMemo } from "react";
+import type { IHistoryRecord } from "../../types";
 import { DayTotals_today } from "../dayTotals";
 import { Nutrients_formatWithUnit } from "../nutrients";
 import { Session_store } from "../session";
 import { Target_isSet, Target_progress, Target_remaining } from "../targets";
+import { WorkoutDays_from } from "../workoutDays";
 import { useStoreData } from "./context";
+import { useToday } from "./useToday";
 
-export default function HomeCard(props: { workoutDays: Set<string>; onOpen: () => void }): JSX.Element | null {
+export default function HomeCard(props: { history: IHistoryRecord[]; onOpen: () => void }): JSX.Element | null {
   const store = Session_store();
   const data = useStoreData(store);
+  const workoutDays = useMemo(() => WorkoutDays_from(props.history), [props.history]);
+  useToday();
   useEffect(() => {
     store.open().catch(() => undefined);
   }, [store]);
   if (data == null) {
     return null;
   }
-  const { total, targets } = DayTotals_today(data, props.workoutDays, Date.now());
+  const { total, targets } = DayTotals_today(data, workoutDays, Date.now());
   const value = total.nutrients.protein ?? 0;
   const set = Target_isSet(targets.protein);
   return (

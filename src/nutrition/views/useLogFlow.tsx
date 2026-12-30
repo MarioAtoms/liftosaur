@@ -1,4 +1,4 @@
-import { JSX, useState } from "react";
+import { JSX, useRef, useState } from "react";
 import { Diary_lastPortion, Diary_resolveSection, ILogRequest } from "../diary";
 import { ILogPlan, Log_plan, Log_time } from "../logging";
 import { Portion_label } from "../amounts";
@@ -8,20 +8,24 @@ import { IPortion, IRecipe, ITargetKind } from "../types";
 import { INutritionContext, useNutrition } from "./context";
 import { IPortionChoice, PortionSheet } from "./portionSheet";
 import { Button, Sheet, Stack } from "./ui";
+import { useOneAtATime } from "./useOneAtATime";
 
 interface ITarget {
   kind: ITargetKind;
   id: string;
   recipe?: IRecipe;
+  sectionId?: string;
 }
+
+const DOUBLE_TAP_MS = 700;
 
 type IFlowState =
   | { type: "portion"; target: ITarget; start: IPortion }
-  | { type: "rice"; plan: Extract<ILogPlan, { type: "rice" }>; target: ITarget; choice?: IPortionChoice };
+  | { type: "rice"; plan: Extract<ILogPlan, { type: "rice" }>; target: ITarget; choice?: Partial<IPortionChoice> };
 
 export interface ILogFlow {
   choose: (target: ITarget, start?: IPortion) => void;
-  log: (target: ITarget) => Promise<void>;
+  log: (target: ITarget, portion?: IPortion) => Promise<void>;
   element: JSX.Element | null;
 }
 
@@ -39,8 +43,15 @@ export function useLogFlow(options: { date: string; sectionId?: string; onLogged
   const context = useNutrition();
   const { data } = context;
   const [state, setState] = useState<IFlowState>();
+  const { once } = useOneAtATime();
+  const lastTap = useRef({ key: "", at: 0 });
+  const sectionFor = (target: ITarget): string => {
+    const own = target.kind === "meal" ? data.meals[target.id]?.sectionId : undefined;
+    const wanted = target.sectionId ?? options.sectionId ?? own;
+    return Diary_resolveSection(data.settings.sections, wanted, Date.now());
+  };
 
-  const finish = async (plan: ILogPlan, target: ITarget, choice?: IPortionChoice): Promise<void> => {
+  const finish = async (plan: ILogPlan, target: ITarget, choice?: Partial<IPortionChoice>): Promise<void> => {
     if (plan.type === "rice") {
       setState({ type: "rice", plan, target, choice });
       return;
@@ -61,17 +72,28 @@ export function useLogFlow(options: { date: string; sectionId?: string; onLogged
     }
   };
 
-  const run = (target: ITarget, choice?: IPortionChoice, riceOk?: boolean): Promise<void> => {
+  const run = (target: ITarget, choice?: Partial<IPortionChoice>, riceOk?: boolean): Promise<void> => {
     const request: ILogRequest = {
       ...target,
       portion: choice?.portion,
-      sectionId: choice?.sectionId ?? options.sectionId,
+      sectionId: choice?.sectionId ?? target.sectionId ?? options.sectionId,
       date: options.date,
       via: "tap",
     };
     const now = Log_time(options.date, Date.now());
     const savePortionAs = choice?.saveAs;
-    return finish(Log_plan(data, request, { id: context.newId(), now, riceOk, savePortionAs }), target, choice);
+    const plan = Log_plan(data, request, { id: context.newId(), now, riceOk, savePortionAs });
+    return once(() => finish(plan, target, choice));
+  };
+
+  const tap = async (target: ITarget, portion?: IPortion): Promise<void> => {
+    const key = `${target.kind}:${target.id}`;
+    const now = Date.now();
+    const again = lastTap.current.key === key && now - lastTap.current.at < DOUBLE_TAP_MS;
+    lastTap.current = { key, at: now };
+    if (!again) {
+      await run(target, { portion });
+    }
   };
 
   let element: JSX.Element | null = null;
@@ -83,7 +105,7 @@ export function useLogFlow(options: { date: string; sectionId?: string; onLogged
         recipe={state.target.recipe}
         title={Target_name(context, state.target)}
         start={state.start}
-        sectionId={Diary_resolveSection(data.settings.sections, options.sectionId, Date.now())}
+        sectionId={sectionFor(state.target)}
         action="Log it"
         onSubmit={(choice) => run(state.target, choice)}
         onClose={() => setState(undefined)}
@@ -108,7 +130,7 @@ export function useLogFlow(options: { date: string; sectionId?: string; onLogged
   return {
     choose: (target, start) =>
       setState({ type: "portion", target, start: start ?? Diary_lastPortion(data, target.kind, target.id) }),
-    log: (target) => run(target),
+    log: tap,
     element,
   };
 }

@@ -1,4 +1,13 @@
-import { Diary_build, Diary_copy, Diary_latest, Diary_sum, Diary_yesterday, ILogRequest } from "./diary";
+import {
+  Diary_build,
+  Diary_copy,
+  Diary_latest,
+  Diary_riceWarning,
+  Diary_sum,
+  Diary_yesterday,
+  ILogRequest,
+} from "./diary";
+import { Log_plan } from "./logging";
 import { LocalDay_of } from "./localDay";
 import { INutritionLink } from "./links";
 import { INutritionStore } from "./store";
@@ -13,8 +22,16 @@ export type IQuickResult =
       entryIds: string[];
       duplicate: boolean;
       actionKey: string;
+      note?: string;
     }
-  | { type: "needs-portion"; kind: ITargetKind; id: string; sectionId?: string; via: ILogEntry["via"] }
+  | {
+      type: "needs-portion";
+      kind: ITargetKind;
+      id: string;
+      sectionId?: string;
+      via: ILogEntry["via"];
+      actionKey: string;
+    }
   | { type: "open"; screen: ILinkScreen; id?: string }
   | { type: "message"; title: string; detail: string; tagId?: string };
 
@@ -124,9 +141,37 @@ async function logTarget(
       id: request.id,
       sectionId: request.sectionId,
       via: request.via,
+      actionKey,
     };
   }
-  return saveOnce([built.entry], built.entry.name, context, actionKey, now);
+  const { date, sectionId } = built.entry;
+  const rice = Diary_riceWarning(data, { kind: request.kind, id: request.id, date, sectionId });
+  const result = await saveOnce([built.entry], built.entry.name, context, actionKey, now);
+  return rice != null && result.type === "logged" && !result.duplicate
+    ? { ...result, note: `${rice.name} already includes rice in this meal.` }
+    : result;
+}
+
+export async function QuickLog_withPortion(
+  request: Extract<IQuickResult, { type: "needs-portion" }>,
+  choice: { portion: IPortion; sectionId: string; saveAs?: string },
+  context: IQuickContext
+): Promise<IQuickResult> {
+  const now = context.now();
+  const { kind, id, via } = request;
+  const plan = Log_plan(
+    await context.store.open(),
+    { kind, id, portion: choice.portion, sectionId: choice.sectionId, via },
+    { id: context.newId(), now, riceOk: true, savePortionAs: choice.saveAs }
+  );
+  if (plan.type !== "write") {
+    return { type: "message", title: "Nothing logged", detail: NOT_FOUND };
+  }
+  const remembered = plan.writes.filter((write) => write.store !== "logs");
+  if (remembered.length > 0) {
+    await context.store.commit(remembered);
+  }
+  return saveOnce([plan.entry], plan.entry.name, context, request.actionKey, now);
 }
 
 async function saveOnce(

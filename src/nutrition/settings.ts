@@ -1,4 +1,5 @@
 import { EMPTY_RECIPE_FILTER } from "./foodSearch";
+import { Nutrients_known } from "./nutrients";
 import { INutritionSettings, NUTRIENT_KEYS } from "./types";
 
 export const DEFAULT_DEPARTMENTS = [
@@ -83,11 +84,66 @@ export function Settings_resetGroup(settings: INutritionSettings, group: ISettin
   return next;
 }
 
-export function Settings_merge(stored: Partial<INutritionSettings> | undefined): INutritionSettings {
+type IRow = Record<string, unknown>;
+
+function isRow(value: unknown): value is IRow {
+  return typeof value === "object" && value != null && !Array.isArray(value);
+}
+
+const isText = (value: unknown): boolean => typeof value === "string";
+
+function isRange(value: unknown): boolean {
+  return isRow(value) && [value.min, value.max].every((limit) => limit == null || Nutrients_known(limit));
+}
+
+function isTargets(value: unknown): boolean {
+  return isRow(value) && Object.values(value).every((range) => range == null || isRange(range));
+}
+
+const DAY_TYPES = ["default", "training", "walking", "rest"];
+
+const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
+
+const oneOf =
+  (...choices: string[]) =>
+  (value: unknown): boolean =>
+    choices.includes(String(value));
+
+const isFilter = (value: unknown): boolean => isRow(value) && isTextList(value.tags);
+
+const SHAPES: Partial<Record<keyof INutritionSettings, (value: unknown) => boolean>> = {
+  targets: (value) => isRow(value) && Object.values(value).every(isTargets),
+  schedule: (value) => Array.isArray(value) && value.length === 7 && value.every(oneOf(...DAY_TYPES)),
+  sections: (value) =>
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((row) => isRow(row) && isText(row.id) && isText(row.name) && Nutrients_known(row.startMinute)),
+  visibleNutrients: (value) => Array.isArray(value) && value.every(oneOf(...NUTRIENT_KEYS)),
+  units: oneOf("us", "metric"),
+  theme: oneOf("app", "light", "dark"),
+  startScreen: oneOf("today", "recipes", "grocery"),
+  afterQuickLog: oneOf("today", "minimal"),
+  recipeFilter: (value) => isRow(value) && (value.tags == null || isTextList(value.tags)),
+  savedFilters: (value) =>
+    Array.isArray(value) &&
+    value.every((row) => isRow(row) && isText(row.id) && isText(row.name) && isFilter(row.filter)),
+  departments: isTextList,
+  staples: isTextList,
+  itemDepartments: (value) => isRow(value) && Object.values(value).every(isText),
+};
+
+// A damaged setting falls back to its default, so a bad file can't stop the food log from opening.
+export function Settings_merge(raw: unknown): INutritionSettings {
   const defaults = Settings_defaults();
-  if (stored == null) {
+  if (!isRow(raw)) {
     return defaults;
   }
+  const usable = Object.entries(raw).filter(([name, value]) => {
+    const key = name as keyof INutritionSettings;
+    const fallback = defaults[key];
+    return value != null && (SHAPES[key]?.(value) ?? (fallback == null || typeof value === typeof fallback));
+  });
+  const stored = Object.fromEntries(usable) as Partial<INutritionSettings>;
   return {
     ...defaults,
     ...stored,

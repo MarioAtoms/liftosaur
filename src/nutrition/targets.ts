@@ -1,3 +1,4 @@
+import { Amount_parse } from "./amounts";
 import { LocalDay_weekday } from "./localDay";
 import { Nutrients_known, Nutrients_unit } from "./nutrients";
 import { IDayTypeId, INutrientKey, INutritionData, INutritionSettings, IRange, ITargets, NUTRIENT_KEYS } from "./types";
@@ -83,12 +84,8 @@ export function Target_progress(value: number, range: IRange | undefined): numbe
 }
 
 export function Target_parse(minText: string, maxText: string): IRange | undefined {
-  const read = (text: string): number | undefined => {
-    const value = Number(text.trim().replace(",", "."));
-    return text.trim() !== "" && Nutrients_known(value) ? value : undefined;
-  };
-  const min = read(minText);
-  const max = read(maxText);
+  const min = Amount_parse(minText);
+  const max = Amount_parse(maxText);
   if (min == null && max == null) {
     return undefined;
   }

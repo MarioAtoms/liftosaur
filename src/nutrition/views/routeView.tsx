@@ -4,6 +4,7 @@ import { INutritionData } from "../types";
 import { AddScreen } from "./addScreen";
 import { BackupScreen } from "./backupScreen";
 import { CookScreen } from "./cookScreen";
+import { DeletedScreen } from "./deletedScreen";
 import { FoodDataScreen } from "./foodDataScreen";
 import { FoodEditScreen } from "./foodEditScreen";
 import { FoodsScreen } from "./foodsScreen";
@@ -39,6 +40,7 @@ const TITLES: Partial<Record<IRoute["name"], string>> = {
   usuals: "Usuals",
   backup: "Backup, export and import",
   "food-data": "Food data",
+  deleted: "Deleted items",
 };
 
 export function Route_title(route: IRoute, data: INutritionData): string {
@@ -94,6 +96,8 @@ export function RouteView(props: { route: IRoute }): JSX.Element {
       return <BackupScreen />;
     case "food-data":
       return <FoodDataScreen />;
+    case "deleted":
+      return <DeletedScreen />;
     default:
       return <TodayScreen date={route.name === "today" ? route.date : undefined} />;
   }

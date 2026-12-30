@@ -23,10 +23,9 @@ export function NutritionLaunch_capture(href: string): INutritionLink | undefine
   }
   pending = Link_parse(href, NutritionLaunch_assetBase());
   holdsModals = pending != null;
-  return pending;
-}
-
-export function NutritionLaunch_pending(): INutritionLink | undefined {
+  if (pending != null) {
+    setUrl(`${NutritionLaunch_assetBase()}/app/`);
+  }
   return pending;
 }
 
@@ -55,6 +54,11 @@ export function NutritionLaunch_subscribe(listener: IListener): () => void {
   };
 }
 
-export function NutritionLaunch_clearUrl(): void {
-  window.history.replaceState(window.history.state, "", `${NutritionLaunch_assetBase()}/app/`);
+// The address is cleared before anything is logged, so a reload or the Back button can't log the meal again.
+function setUrl(url: string): void {
+  window.history.replaceState(window.history.state, "", url);
+}
+
+export function NutritionLaunch_keepForReload(href: string): void {
+  setUrl(href);
 }

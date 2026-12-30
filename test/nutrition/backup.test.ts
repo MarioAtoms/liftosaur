@@ -85,7 +85,7 @@ describe("Nutrition backup", () => {
     const plan = Backup_planMerge(other.data, backup);
     expect(plan.counts.logs.added).to.equal(1);
     expect(plan.counts.recipes).to.deep.include({ added: 0, updated: 1, same: 43 });
-    await other.store.commit(plan.writes);
+    await other.store.commit(plan.writes, { keepStamps: true });
     const restored = other.store.get()!;
     expect(restored.logs).to.eql(store.get()!.logs);
     expect(restored.recipes[recipe.id].favorite).to.equal(true);

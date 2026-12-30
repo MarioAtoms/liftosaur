@@ -11,7 +11,7 @@ import {
 } from "react";
 import { INutritionStore } from "../store";
 import { INutritionData, INutritionSettings, INutritionWrite } from "../types";
-import { IRoute, NavStack_pop, NavStack_push, NavStack_replace } from "../navStack";
+import { IRoute, NavStack_pop, NavStack_push, NavStack_replace, NavStack_same } from "../navStack";
 import { Session_newId } from "../session";
 
 export interface INotice {
@@ -24,7 +24,6 @@ export interface INutritionHost {
   workoutDays: Set<string>;
   startsMonday: boolean;
   close: () => void;
-  openWorkout?: () => void;
 }
 
 export interface INutritionContext {
@@ -36,7 +35,11 @@ export interface INutritionContext {
   go: (route: IRoute) => void;
   replace: (route: IRoute) => void;
   back: () => void;
-  save: (writes: INutritionWrite[], text?: string) => Promise<boolean>;
+  close: () => void;
+  unsaved: { current: boolean };
+  leaving?: () => void;
+  stay: () => void;
+  save: (writes: INutritionWrite[], text?: string, options?: { keepStamps: boolean }) => Promise<boolean>;
   saveSettings: (change: Partial<INutritionSettings>, text?: string) => Promise<boolean>;
   notify: (text: string, undo?: () => Promise<void>) => void;
   notice?: INotice;
@@ -69,6 +72,20 @@ export function NutritionProvider(props: {
   const { store, data, host, stack, setStack, children } = props;
   const [notice, setNotice] = useState<INotice>();
   const serial = useRef(0);
+  const unsaved = useRef(false);
+  const [leaving, setLeaving] = useState<() => void>();
+
+  const leave = useCallback((act: () => void) => {
+    if (!unsaved.current) {
+      act();
+      return;
+    }
+    setLeaving(() => () => {
+      unsaved.current = false;
+      setLeaving(undefined);
+      act();
+    });
+  }, []);
 
   const notify = useCallback((text: string, undo?: () => Promise<void>) => {
     serial.current += 1;
@@ -76,9 +93,9 @@ export function NutritionProvider(props: {
   }, []);
 
   const save = useCallback(
-    async (writes: INutritionWrite[], text?: string): Promise<boolean> => {
+    async (writes: INutritionWrite[], text?: string, options?: { keepStamps: boolean }): Promise<boolean> => {
       try {
-        const undo = await store.commit(writes);
+        const undo = await store.commit(writes, options);
         if (text != null) {
           notify(text, async () => {
             await store.commit(undo);
@@ -107,9 +124,17 @@ export function NutritionProvider(props: {
       host,
       stack,
       route: stack[stack.length - 1],
-      go: (route) => setStack((current) => NavStack_push(current, route)),
+      go: (route) => {
+        if (!NavStack_same(stack, route)) {
+          leave(() => setStack((current) => NavStack_push(current, route)));
+        }
+      },
       replace: (route) => setStack((current) => NavStack_replace(current, route)),
-      back: () => setStack(NavStack_pop),
+      back: () => leave(() => setStack(NavStack_pop)),
+      close: () => leave(host.close),
+      unsaved,
+      leaving,
+      stay: () => setLeaving(undefined),
       save,
       saveSettings,
       notify,
@@ -117,7 +142,7 @@ export function NutritionProvider(props: {
       dismissNotice: () => setNotice(undefined),
       newId: Session_newId,
     }),
-    [data, store, host, stack, setStack, save, saveSettings, notify, notice]
+    [data, store, host, stack, setStack, save, saveSettings, notify, notice, leave, leaving]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

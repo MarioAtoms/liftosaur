@@ -58,7 +58,7 @@ export function NfcScreen(): JSX.Element {
         ))}
       </ul>
       {tags.length === 0 && <Empty>No tags yet.</Empty>}
-      {supported && <NfcReader />}
+      {supported && editing == null && <NfcReader />}
       <p className="mt-6 text-xs break-all text-text-secondary" data-testid="nfc-base">
         Tags open {Session_base()}. Open them in the same browser that holds your food log, or its installed app.
       </p>

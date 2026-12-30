@@ -9,6 +9,7 @@ import { IngredientList } from "./ingredientList";
 import { NutrientGrid } from "./macros";
 import { NutrientFields } from "./nutrientFields";
 import { Button, Chip, Field, Heading, Notice, NumberField, Row, Stack, TextArea, Toggle } from "./ui";
+import { useUnsaved } from "./unsaved";
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"];
 
@@ -26,6 +27,9 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
   const [error, setError] = useState<string>();
   const change = (next: Partial<IRecipe>): void => setRecipe({ ...recipe, ...next });
   const manual = recipe.override != null;
+  const snapshot = JSON.stringify([recipe, text, form]);
+  const [start] = useState(snapshot);
+  const saved = useUnsaved(props.draft != null || snapshot !== start);
   const submit = async (): Promise<void> => {
     const minutes = Amount_parse(text.minutes) ?? 0;
     const next: IRecipe = {
@@ -42,12 +46,13 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
         .filter((tag) => tag !== ""),
       timeMinutes: minutes,
       time: recipe.time !== "" ? recipe.time : minutes > 0 ? `${minutes} min` : "",
-      override: manual ? NutrientForm_read(form) : undefined,
+      override: manual ? NutrientForm_read(form, recipe.override) : undefined,
       updatedAt: Date.now(),
     };
     const problem = Recipe_validate(next);
     setError(problem);
     if (problem == null && (await save([{ store: "recipes", key: next.id, value: next }], `Saved ${next.name}`))) {
+      saved();
       replace({ name: "recipe", id: next.id });
     }
   };
@@ -96,8 +101,9 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
         hint="Turn this off to go back to the calculated numbers"
         checked={manual}
         onChange={(on) => {
-          setForm(NutrientForm_text(on ? Recipe_calculatedPerServing(batch, data.foods).nutrients : {}));
-          change({ override: on ? {} : undefined });
+          const { nutrients } = Recipe_calculatedPerServing(batch, data.foods);
+          setForm(NutrientForm_text(on ? nutrients : {}));
+          change({ override: on ? nutrients : undefined });
         }}
       />
       <div className="mt-3">

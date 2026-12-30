@@ -1,6 +1,6 @@
 import { ComponentType, JSX, useCallback, useEffect, useRef, useState } from "react";
-import { IRoute, ITabName, NavStack_tab } from "../navStack";
-import { Quick_get, Route_listen, Route_takeInitial, Session_store } from "../session";
+import { IRoute, ITabName, NavStack_depth, NavStack_tab } from "../navStack";
+import { Route_initial, Route_listen, Session_closed, Session_openedByLink, Session_store } from "../session";
 import { INutritionStore } from "../store";
 import { NutritionTheme_vars } from "../theme";
 import { INutritionHost, NutritionProvider, useNutrition, useStoreData } from "./context";
@@ -11,6 +11,8 @@ import { RouteView, Route_title } from "./routeView";
 import { SheetStack_closeTop } from "./sheetStack";
 import { SetupScreen } from "./setupScreen";
 import { Button, IconButton, Notice, ScreenHeader } from "./ui";
+import { LeaveSheet } from "./unsaved";
+import { useBrowserBack } from "./useBrowserBack";
 
 const TABS: [ITabName, string, ComponentType<{ size?: number }>][] = [
   ["today", "Today", IconToday],
@@ -25,7 +27,7 @@ export default function NutritionRoot(props: { host: INutritionHost; store?: INu
   const [store] = useState(() => props.store ?? Session_store());
   const data = useStoreData(store);
   const [failure, setFailure] = useState<string>();
-  const [stack, setStack] = useState<IRoute[]>(() => Route_takeInitial() ?? []);
+  const [stack, setStack] = useState<IRoute[]>(() => Route_initial() ?? []);
   const open = useCallback(() => {
     setFailure(undefined);
     store.open().catch((error) => setFailure(error instanceof Error ? error.message : String(error)));
@@ -73,42 +75,22 @@ export default function NutritionRoot(props: { host: INutritionHost; store?: INu
   );
 }
 
-function useBrowserBack(onBack: () => void): void {
-  const callback = useRef(onBack);
-  callback.current = onBack;
-  useEffect(() => {
-    const mark = (): void => {
-      if (window.history.state?.nutrition !== true) {
-        window.history.pushState({ nutrition: true }, "", window.location.href);
-      }
-    };
-    mark();
-    let active = true;
-    const listener = (): void => {
-      callback.current();
-      setTimeout(() => active && mark(), 0);
-    };
-    window.addEventListener("popstate", listener);
-    return () => {
-      active = false;
-      window.removeEventListener("popstate", listener);
-    };
-  }, []);
-}
-
 function Frame(): JSX.Element {
-  const { data, store, host, route, stack, back, go, saveSettings } = useNutrition();
-  const [skipSetup, setSkipSetup] = useState(() => Quick_get().fromLink || stack[0].name !== data.settings.startScreen);
+  const { data, store, route, stack, back, close, go, saveSettings } = useNutrition();
+  const [skipSetup, setSkipSetup] = useState(
+    () => Session_openedByLink() || stack[0].name !== data.settings.startScreen
+  );
   const main = useRef<HTMLElement>(null);
   const showSetup = !data.settings.setupDone && !skipSetup;
   const { theme } = data.settings;
   const tab = NavStack_tab(stack);
   const routeKey = JSON.stringify([route.name, "id" in route ? route.id : ""]);
-  useBrowserBack(() => {
+  useBrowserBack(NavStack_depth(stack), () => {
     if (!SheetStack_closeTop()) {
       back();
     }
   });
+  useEffect(() => Session_closed, []);
   useEffect(() => {
     main.current?.scrollTo?.(0, 0);
   }, [routeKey]);
@@ -130,7 +112,7 @@ function Frame(): JSX.Element {
           <button
             type="button"
             data-testid="nutrition-close"
-            onClick={host.close}
+            onClick={close}
             className="min-h-12 px-3 text-sm font-semibold text-text-purple"
           >
             Workouts
@@ -186,6 +168,7 @@ function Frame(): JSX.Element {
       </nav>
       <NoticeBar />
       <QuickOverlay />
+      <LeaveSheet />
     </div>
   );
 }

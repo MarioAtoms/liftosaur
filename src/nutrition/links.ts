@@ -117,10 +117,6 @@ export function Link_parse(href: string, assetBase: string): INutritionLink | un
   return undefined;
 }
 
-export function Link_isAction(link: INutritionLink | undefined): boolean {
-  return link != null && link.type !== "open";
-}
-
 export function Link_build(base: string, link: Exclude<INutritionLink, { type: "invalid" }>): string {
   const params = new URLSearchParams();
   if (link.type === "open") {

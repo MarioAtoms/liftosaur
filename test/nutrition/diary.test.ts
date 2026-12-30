@@ -26,7 +26,7 @@ import {
   Target_status,
 } from "../../src/nutrition/targets";
 import { ILogEntry, INutritionData } from "../../src/nutrition/types";
-import { counter, food, seededStore } from "./utils/nutritionTestUtils";
+import { counter, seededStore } from "./utils/nutritionTestUtils";
 
 const NOON = new Date(2026, 0, 15, 12, 30).getTime();
 
@@ -141,10 +141,11 @@ describe("Nutrition diary", () => {
 
   it("turns logged entries into a saved meal", async () => {
     const { data } = await seededStore();
-    const items = Diary_toMealItems([
+    const entries = [
       entryOf(data, "food", "egg", { grams: 50 }),
       entryOf(data, "recipe", "rkp-38-hummus-with-vegetables-and-pita", { servings: 2 }),
-    ]);
+    ];
+    const items = Diary_toMealItems(entries, data);
     expect(items).to.eql([
       { kind: "food", id: "egg", grams: 50 },
       { kind: "recipe", id: "rkp-38-hummus-with-vegetables-and-pita", servings: 2 },
@@ -248,6 +249,5 @@ describe("Nutrition reports", () => {
     );
     expect(rows.length).to.equal(3);
     expect(rows.every((row) => row.total.nutrients.calories! <= 400)).to.equal(true);
-    expect(food("x", {}).name).to.equal("x");
   });
 });

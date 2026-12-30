@@ -11,7 +11,7 @@ export interface INutritionStore {
   subscribe: (listener: IListener) => () => void;
   open(): Promise<INutritionData>;
   reload(): Promise<INutritionData>;
-  commit(writes: INutritionWrite[]): Promise<INutritionWrite[]>;
+  commit(writes: INutritionWrite[], options?: { keepStamps: boolean }): Promise<INutritionWrite[]>;
   logOnce(
     key: string,
     entries: ILogEntry[],
@@ -30,9 +30,17 @@ export interface INutritionChannel {
 export function Store_fromRaw(raw: INutritionRaw): INutritionData {
   return {
     ...(raw as unknown as INutritionData),
-    settings: Settings_merge(raw.settings.settings as Partial<INutritionSettings> | undefined),
+    settings: Settings_merge(raw.settings.settings),
     meta: Seed_meta(raw.meta.meta),
   };
+}
+
+// An import merges by these stamps, so every change a person makes needs one.
+function stamped(write: INutritionWrite, now: number): INutritionWrite {
+  if (write.store === "meta" || typeof write.value !== "object" || write.value == null) {
+    return write;
+  }
+  return { ...write, value: { ...write.value, updatedAt: now } };
 }
 
 function lookup(data: INutritionData, write: INutritionWrite): unknown {
@@ -46,7 +54,7 @@ export function Store_apply(data: INutritionData, writes: INutritionWrite[]): IN
   const next = { ...data } as INutritionData;
   for (const write of writes) {
     if (write.store === "settings") {
-      next.settings = Settings_merge(write.value as INutritionSettings | undefined);
+      next.settings = Settings_merge(write.value);
       continue;
     }
     if (write.store === "meta") {
@@ -120,8 +128,10 @@ export function Store_create(db: INutritionDb, channel?: INutritionChannel): INu
       return opening;
     },
     reload,
-    commit: async (writes) => {
+    commit: async (changes, options) => {
       const before = await store.open();
+      const now = Date.now();
+      const writes = options?.keepStamps ? changes : changes.map((write) => stamped(write, now));
       const undo = writes.map((write) => ({ ...write, value: lookup(before, write) })).reverse();
       try {
         await db.write(writes);
@@ -133,8 +143,9 @@ export function Store_create(db: INutritionDb, channel?: INutritionChannel): INu
       channel?.post();
       return undo;
     },
-    logOnce: async (key, entries, now) => {
+    logOnce: async (key, logged, now) => {
       const before = await store.open();
+      const entries = logged.map((entry) => ({ ...entry, updatedAt: now }));
       try {
         const result = await db.logOnce(key, entries, before.settings.duplicateMs, now);
         if (result.status === "duplicate") {

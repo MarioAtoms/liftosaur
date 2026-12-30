@@ -7,7 +7,9 @@ export type ITransferPlan =
   | { success: false; errors: string[] };
 
 export async function Transfer_export(store: INutritionStore = Session_store()): Promise<object> {
-  return Backup_export(await store.open(), Date.now());
+  const now = Date.now();
+  await store.updateSettings({ lastBackupAt: now });
+  return Backup_export(await store.open(), now);
 }
 
 export async function Transfer_plan(
@@ -23,7 +25,7 @@ export async function Transfer_plan(
     success: true,
     logs: plan.counts.logs.added + plan.counts.logs.updated,
     apply: async () => {
-      await store.commit(plan.writes);
+      await store.commit(plan.writes, { keepStamps: true });
     },
   };
 }

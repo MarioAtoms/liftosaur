@@ -55,8 +55,8 @@ export function IngredientList(props: { recipe: IRecipe; onChange: (recipe: IRec
         <SwapSheet
           recipe={recipe}
           ingredient={swapping}
-          onSwap={(food, grams) => {
-            onChange(Draft_swap(recipe, swapping.id, food, grams));
+          onSwap={(food, portion) => {
+            onChange(Draft_swap(recipe, swapping.id, food, portion));
             setSwapping(undefined);
           }}
           onClose={() => setSwapping(undefined)}
@@ -66,8 +66,8 @@ export function IngredientList(props: { recipe: IRecipe; onChange: (recipe: IRec
         <Sheet title="Add an ingredient" name="ingredient-add-sheet" onClose={() => setAdding(false)}>
           <FoodPicker
             action="Add"
-            onPick={(food, grams) => {
-              onChange(Draft_add(recipe, newId(), food, grams));
+            onPick={(food, portion) => {
+              onChange(Draft_add(recipe, newId(), food, portion));
               setAdding(false);
             }}
             onText={(text) => {

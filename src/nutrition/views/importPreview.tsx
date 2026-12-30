@@ -1,7 +1,7 @@
 import { JSX, useState } from "react";
-import { Backup_planMerge, Backup_planReplace, IBackupTable, INutritionBackup } from "../backup";
+import { Backup_planMerge, Backup_planReplace, Backup_wantsSettings, IBackupTable, INutritionBackup } from "../backup";
 import { useNutrition } from "./context";
-import { Button, Notice, Sheet, Stack } from "./ui";
+import { Button, Notice, Sheet, Stack, Toggle } from "./ui";
 
 const LABELS: Record<IBackupTable, string> = {
   recipes: "Recipes",
@@ -22,7 +22,9 @@ export function ImportPreview(props: {
   const { data, save } = useNutrition();
   const [replacing, setReplacing] = useState(false);
   const [backedUp, setBackedUp] = useState(false);
-  const plan = replacing ? Backup_planReplace(data, props.backup) : Backup_planMerge(data, props.backup);
+  const [withSettings, setWithSettings] = useState(() => Backup_wantsSettings(data, props.backup));
+  const hasSettings = props.backup.data.settings != null;
+  const plan = replacing ? Backup_planReplace(data, props.backup) : Backup_planMerge(data, props.backup, withSettings);
   const rows = (Object.entries(plan.counts) as [IBackupTable, (typeof plan.counts)[IBackupTable]][])
     .map(([table, count]) => {
       const parts = [
@@ -35,7 +37,9 @@ export function ImportPreview(props: {
     })
     .filter((row) => row.text !== "");
   const submit = async (): Promise<void> => {
-    if (await save(plan.writes, replacing ? "Replaced your nutrition data" : "Imported the file")) {
+    if (
+      await save(plan.writes, replacing ? "Replaced your nutrition data" : "Imported the file", { keepStamps: true })
+    ) {
       props.onClose();
     }
   };
@@ -63,12 +67,23 @@ export function ImportPreview(props: {
         {rows.length === 0 && <p className="text-sm">There is nothing in this file to import.</p>}
         {!replacing ? (
           <>
+            {hasSettings && (
+              <Toggle
+                name="import-settings"
+                label="Use the targets and settings in this file"
+                hint="Turn this off to keep the ones on this device"
+                checked={withSettings}
+                onChange={setWithSettings}
+              />
+            )}
             <Button name="import-merge" kind="primary" wide disabled={rows.length === 0} onClick={submit}>
               Import and keep what I have
             </Button>
-            <Button name="import-replace-start" kind="quiet" wide onClick={() => setReplacing(true)}>
-              Replace everything instead
-            </Button>
+            {!props.backup.single && (
+              <Button name="import-replace-start" kind="quiet" wide onClick={() => setReplacing(true)}>
+                Replace everything instead
+              </Button>
+            )}
           </>
         ) : (
           <>

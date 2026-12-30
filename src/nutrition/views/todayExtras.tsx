@@ -1,9 +1,8 @@
 import type { JSX } from "react";
 import { Portion_label } from "../amounts";
-import { Diary_day } from "../diary";
 import { Meal_compare } from "../foodSearch";
 import { Meal_forPortion, Meal_quickPortion } from "../foods";
-import { Plan_forDay } from "../mealPlan";
+import { Plan_eaten, Plan_forDay } from "../mealPlan";
 import { Settings_backupDue } from "../settings";
 import { Suggestion_list } from "../suggestions";
 import { INutritionTotal, ISavedMeal, ITargets } from "../types";
@@ -11,6 +10,7 @@ import { useNutrition } from "./context";
 import { MacroLine } from "./macros";
 import { Button, Heading, Notice } from "./ui";
 import { useLogFlow } from "./useLogFlow";
+import { useLongPress } from "./useLongPress";
 
 export function Usuals(props: { date: string }): JSX.Element | null {
   const { data, go } = useNutrition();
@@ -58,16 +58,13 @@ function UsualButton(props: { meal: ISavedMeal; onLog: () => void; onChoose: () 
   const { data } = useNutrition();
   const { meal } = props;
   const portion = Meal_quickPortion(meal);
+  const press = useLongPress(props.onLog, props.onChoose);
   return (
     <button
       type="button"
       data-testid={`usual-${meal.id}`}
-      onClick={props.onLog}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        props.onChoose();
-      }}
-      className="min-h-16 rounded-lg border border-border-cardpurple bg-background-cardpurple px-3 py-2 text-left"
+      {...press}
+      className="min-h-16 touch-manipulation rounded-lg select-none border border-border-cardpurple bg-background-cardpurple px-3 py-2 text-left"
     >
       <span className="line-clamp-2 block text-sm font-semibold">{meal.name}</span>
       {portion != null ? (
@@ -89,7 +86,7 @@ export function PlannedMeals(props: { date: string }): JSX.Element | null {
   if (planned.length === 0) {
     return null;
   }
-  const eaten = new Set(Diary_day(data.logs, props.date).map((entry) => `${entry.sectionId}:${entry.refId}`));
+  const eaten = Plan_eaten(data, props.date);
   return (
     <section aria-label="Planned meals">
       <Heading>Planned</Heading>
@@ -102,13 +99,18 @@ export function PlannedMeals(props: { date: string }): JSX.Element | null {
           >
             {data.recipes[meal.recipeId].name}
           </button>
-          {eaten.has(`${meal.sectionId}:${meal.recipeId}`) ? (
+          {eaten.has(meal.id) ? (
             <span className="text-sm text-text-secondary">Logged</span>
           ) : (
             <Button
               name={`planned-log-${meal.recipeId}`}
               small
-              onClick={() => flow.choose({ kind: "recipe", id: meal.recipeId }, { servings: meal.servings })}
+              onClick={() =>
+                flow.choose(
+                  { kind: "recipe", id: meal.recipeId, sectionId: meal.sectionId },
+                  { servings: meal.servings }
+                )
+              }
             >
               Log
             </Button>

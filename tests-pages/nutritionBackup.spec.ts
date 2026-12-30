@@ -4,6 +4,7 @@ import { APP, picture, savedLogs, SMOOTHIE } from "./nutritionPagesUtils";
 
 async function startWithProgram(page: Page): Promise<void> {
   await page.goto(`${APP}?skipintro=1&nosync=true`);
+  await page.getByTestId("program-select-builtin").click();
   await page
     .getByRole("button", { name: /Basic Beginner/ })
     .first()
@@ -68,16 +69,20 @@ test("workouts stay as they were after nutrition is used", async ({ page }) => {
           request.onsuccess = () => {
             const database = request.result;
             const [store] = Array.from(database.objectStoreNames);
-            const all = database.transaction(store).objectStore(store).getAllKeys();
-            all.onsuccess = () => {
+            const table = database.transaction(store).objectStore(store);
+            const keys = table.getAllKeys();
+            const values = table.getAll();
+            values.onsuccess = () => {
               database.close();
-              resolve(JSON.stringify(all.result));
+              const rows = keys.result.map((key, index) => [String(key), values.result[index]]);
+              resolve(JSON.stringify(rows.filter(([key]) => /(programs|history)/.test(key))));
             };
           };
         })
     );
   await page.waitForTimeout(1000);
   const before = await read();
+  expect(before).toContain("Basic Beginner");
   await page.goto(SMOOTHIE);
   await expect(page.getByTestId("quick-title")).toHaveText("Logged");
   expect(await read()).toBe(before);

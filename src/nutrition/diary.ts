@@ -1,18 +1,26 @@
 import {
+  Food_canMeasure,
   Food_defaultPortion,
   Food_forPortion,
   Food_isRice,
-  Food_servingLabel,
   Meal_containsRice,
   Meal_forPortion,
   Meal_needsWeight,
+  MealItem_total,
   Meal_quickPortion,
   Recipe_containsRice,
 } from "./foods";
 import { LocalDay_add, LocalDay_minuteOfDay, LocalDay_of } from "./localDay";
 import { Nutrients_clean, Nutrients_missing, Nutrients_scale, Nutrients_sum } from "./nutrients";
-import { Recipe_displayName, Recipe_forLogging, Recipe_forPortion, Recipe_portionServings } from "./recipes";
 import {
+  Recipe_canMeasure,
+  Recipe_displayName,
+  Recipe_forLogging,
+  Recipe_forPortion,
+  Recipe_portionServings,
+} from "./recipes";
+import {
+  IFood,
   ILogEntry,
   IMealItem,
   IMealSection,
@@ -61,13 +69,23 @@ export function Diary_resolveSection(sections: IMealSection[], sectionId: string
 export function Diary_lastPortion(data: INutritionData, kind: ITargetKind, id: string): IPortion {
   if (kind === "food") {
     const last = Diary_recent(data).find((entry) => entry.kind === "food" && entry.refId === id);
-    return last?.portion ?? (data.foods[id] != null ? Food_defaultPortion(data.foods[id]) : { servings: 1 });
+    return data.foods[id] != null ? Food_usualPortion(data.foods[id], last) : { servings: 1 };
   }
   if (kind === "recipe") {
-    return data.recipes[id]?.lastPortion ?? { servings: 1 };
+    const recipe = data.recipes[id] != null ? Recipe_forLogging(data.recipes[id], data.recipes) : undefined;
+    return recipe != null ? Recipe_usualPortion(recipe) : { servings: 1 };
   }
   const meal = data.meals[id];
   return meal?.lastPortion ?? meal?.defaultPortion ?? (meal != null && Meal_needsWeight(meal) ? {} : { servings: 1 });
+}
+
+export function Food_usualPortion(food: IFood, last: ILogEntry | undefined): IPortion {
+  return last != null && Food_canMeasure(food, last.portion) ? last.portion : Food_defaultPortion(food);
+}
+
+export function Recipe_usualPortion(recipe: IRecipe): IPortion {
+  const { lastPortion } = recipe;
+  return lastPortion != null && Recipe_canMeasure(recipe, lastPortion) ? lastPortion : { servings: 1 };
 }
 
 export function Diary_total(
@@ -97,9 +115,9 @@ export function Diary_build(data: INutritionData, request: ILogRequest, id: stri
     id,
     date: request.date ?? LocalDay_of(now),
     at: new Date(now).toISOString(),
-    sectionId: Diary_resolveSection(data.settings.sections, request.sectionId, now),
+    sectionId: Diary_resolveSection(data.settings.sections, request.sectionId ?? target.sectionId, now),
     kind: request.kind,
-    refId: request.id,
+    refId: target.id,
     name: target.name,
     portion: target.portion,
     nutrients: Nutrients_clean(target.total.nutrients),
@@ -117,7 +135,9 @@ export function Diary_build(data: INutritionData, request: ILogRequest, id: stri
 }
 
 interface IResolvedTarget {
+  id: string;
   name: string;
+  sectionId?: string;
   portion?: IPortion;
   total: INutritionTotal;
   rice: boolean;
@@ -134,8 +154,9 @@ function resolveTarget(data: INutritionData, request: ILogRequest): IResolvedTar
     }
     const portion = request.portion ?? Diary_lastPortion(data, "food", food.id);
     return {
+      id: food.id,
       name: food.name,
-      portion,
+      portion: Food_canMeasure(food, portion) ? portion : undefined,
       total: Food_forPortion(food, portion),
       rice: Food_isRice(food.id, food),
       estimated: food.origin !== "custom" && food.origin !== "off",
@@ -147,10 +168,11 @@ function resolveTarget(data: INutritionData, request: ILogRequest): IResolvedTar
     if (recipe == null || (request.recipe == null && base.deletedAt != null)) {
       return undefined;
     }
-    const portion = request.portion ?? recipe.lastPortion ?? { servings: 1 };
+    const portion = request.portion ?? Recipe_usualPortion(recipe);
     return {
+      id: request.recipe != null ? request.id : recipe.id,
       name: Recipe_displayName(recipe),
-      portion,
+      portion: Recipe_canMeasure(recipe, portion) ? portion : undefined,
       total: Recipe_forPortion(recipe, portion, data.foods),
       rice: Recipe_containsRice(recipe, data),
       estimated: recipe.override == null,
@@ -160,21 +182,17 @@ function resolveTarget(data: INutritionData, request: ILogRequest): IResolvedTar
   if (meal == null || meal.deletedAt != null) {
     return undefined;
   }
-  const portion = usablePortion(Meal_needsWeight(meal), request.portion) ?? Meal_quickPortion(meal);
+  const fits = request.portion == null || Meal_needsWeight(meal) === (request.portion.grams != null);
+  const portion = fits ? (request.portion ?? Meal_quickPortion(meal)) : undefined;
   return {
+    id: meal.id,
     name: meal.name,
+    sectionId: meal.sectionId,
     portion,
     total: portion == null ? NOTHING : Meal_forPortion(meal, portion, data),
     rice: Meal_containsRice(meal, data),
     estimated: true,
   };
-}
-
-function usablePortion(needsWeight: boolean, portion: IPortion | undefined): IPortion | undefined {
-  if (portion == null) {
-    return undefined;
-  }
-  return needsWeight === (portion.grams != null) ? portion : undefined;
 }
 
 export function Diary_quickAdd(
@@ -225,8 +243,7 @@ export function Diary_refreshed(entry: ILogEntry, data: INutritionData): ILogEnt
   if (entry.kind === "quick" || entry.refId == null || entry.adjusted) {
     return undefined;
   }
-  const logged = entry.kind === "recipe" ? data.recipes[entry.refId] : undefined;
-  const recipe = logged != null && Recipe_displayName(logged) === entry.name ? logged : undefined;
+  const recipe = entry.kind === "recipe" ? data.recipes[entry.refId] : undefined;
   const built = Diary_build(
     data,
     { kind: entry.kind, id: entry.refId, portion: entry.portion, via: entry.via, recipe },
@@ -328,19 +345,30 @@ export function Diary_riceWarning(
   );
 }
 
-export function Diary_toMealItems(entries: ILogEntry[]): IMealItem[] {
+export function Diary_toMealItems(entries: ILogEntry[], data: INutritionData): IMealItem[] {
   return entries.map((entry) => {
-    if (entry.kind === "food" && entry.refId != null) {
-      return { kind: "food", id: entry.refId, ...entry.portion };
+    const item = linkedItem(entry);
+    if (item != null && sameNumbers(MealItem_total(item, data), entry)) {
+      return item;
     }
-    if (entry.kind === "recipe" && entry.refId != null && entry.portion.servings != null) {
-      return { kind: "recipe", id: entry.refId, servings: entry.portion.servings };
-    }
-    return { kind: "custom", name: entry.name, nutrients: entry.nutrients };
+    return { kind: "custom", name: entry.name, nutrients: entry.nutrients, unknown: entry.unknown };
   });
 }
 
-export function Diary_portionUnit(entry: ILogEntry, data: INutritionData): string {
-  const food = entry.kind === "food" && entry.refId != null ? data.foods[entry.refId] : undefined;
-  return food != null ? Food_servingLabel(food) : "serving";
+function linkedItem(entry: ILogEntry): IMealItem | undefined {
+  if (entry.refId == null || entry.adjusted) {
+    return undefined;
+  }
+  if (entry.kind === "food") {
+    return { kind: "food", id: entry.refId, ...entry.portion };
+  }
+  return entry.kind === "recipe" && entry.portion.servings != null
+    ? { kind: "recipe", id: entry.refId, servings: entry.portion.servings }
+    : undefined;
+}
+
+function sameNumbers(a: INutritionTotal, b: INutritionTotal): boolean {
+  return (["calories", "protein"] as const).every(
+    (key) => Math.abs((a.nutrients[key] ?? -1) - (b.nutrients[key] ?? -1)) < 0.5
+  );
 }

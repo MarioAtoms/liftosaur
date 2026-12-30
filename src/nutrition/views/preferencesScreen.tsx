@@ -5,7 +5,8 @@ import { ISettingsGroup, Settings_resetGroup } from "../settings";
 import { INutritionSettings, NUTRIENT_KEYS } from "../types";
 import { useNutrition } from "./context";
 import { SectionEditor } from "./sectionEditor";
-import { Field, Heading, NumberField, Row, Select, Stack, Toggle } from "./ui";
+import { SavedField } from "./savedField";
+import { Heading, NumberField, Row, Select, Stack, Toggle } from "./ui";
 
 export function PreferencesScreen(): JSX.Element {
   const { data, saveSettings } = useNutrition();
@@ -194,10 +195,10 @@ function LoggingPreferences(): JSX.Element {
 }
 
 function CheckInPreferences(): JSX.Element {
-  const { data, saveSettings } = useNutrition();
+  const { data, store, saveSettings } = useNutrition();
   const { checkIn } = data.settings;
   const change = (next: Partial<typeof checkIn>): void => {
-    saveSettings({ checkIn: { ...checkIn, ...next } });
+    saveSettings({ checkIn: { ...(store.get()?.settings.checkIn ?? checkIn), ...next } });
   };
   return (
     <Stack>
@@ -210,13 +211,13 @@ function CheckInPreferences(): JSX.Element {
       />
       {checkIn.enabled && (
         <>
-          <Field
+          <SavedField
             label="Site address"
             name="checkin-url"
             type="url"
             placeholder="https://example.com"
             value={checkIn.baseUrl}
-            onText={(baseUrl) => change({ baseUrl })}
+            onSave={(baseUrl) => change({ baseUrl })}
           />
           <Row>
             <Select
@@ -229,7 +230,7 @@ function CheckInPreferences(): JSX.Element {
               ]}
               onChange={(kind) => change({ kind: kind as "attribute" | "task" })}
             />
-            <Field label="Id" name="checkin-value" value={checkIn.value} onText={(value) => change({ value })} />
+            <SavedField label="Id" name="checkin-value" value={checkIn.value} onSave={(value) => change({ value })} />
           </Row>
         </>
       )}

@@ -1,7 +1,9 @@
+import { DAY_TYPE_LABELS, Target_isSet } from "./targets";
 import { LocalDay_isValid } from "./localDay";
 import { Nutrients_known } from "./nutrients";
 import { Report_build } from "./reports";
 import { Seed_meta } from "./seed";
+import { Settings_merge } from "./settings";
 import { INutritionData, INutritionSettings, INutritionWrite, IRecipe, NUTRIENT_KEYS } from "./types";
 
 export const BACKUP_FORMAT = "strength-and-honor-nutrition";
@@ -16,6 +18,7 @@ export interface INutritionBackup {
   format: typeof BACKUP_FORMAT;
   schemaVersion: number;
   exportedAt: string;
+  single?: boolean;
   data: Partial<Omit<INutritionData, "settings">> & { settings?: Partial<INutritionSettings> };
 }
 
@@ -47,15 +50,66 @@ function isNutrients(value: unknown): boolean {
 
 const isText = (value: unknown): boolean => typeof value === "string";
 const isPositive = (value: unknown): boolean => Nutrients_known(value) && (value as number) > 0;
+const isMissingOr =
+  (check: (value: unknown) => boolean) =>
+  (value: unknown): boolean =>
+    value == null || check(value);
+
+const isListOf =
+  (check: (value: unknown) => boolean) =>
+  (value: unknown): boolean =>
+    Array.isArray(value) && value.every(check);
+
+const isTextList = isListOf(isText);
+const isUnknownList = isListOf((value) => NUTRIENT_KEYS.some((key) => key === value));
+const TARGET_KINDS = ["food", "recipe", "meal"];
+
+function isPortion(value: unknown): boolean {
+  return isRow(value) && isMissingOr(isPositive)(value.servings) && isMissingOr(isPositive)(value.grams);
+}
+
+function isSavedPortion(value: unknown): boolean {
+  return isRow(value) && (isText(value.name) || isText(value.label)) && isPositive(value.grams);
+}
+
+function isPhoto(value: unknown): boolean {
+  return typeof value === "string" && /^data:image\/(jpeg|png|webp|gif);base64,/.test(value);
+}
+
+function isTagAction(value: unknown): boolean {
+  if (!isRow(value)) {
+    return false;
+  }
+  if (value.type === "log") {
+    return TARGET_KINDS.includes(String(value.kind)) && isText(value.id) && isMissingOr(isPortion)(value.portion);
+  }
+  return value.type === "open" ? isText(value.screen) : value.type === "repeat-last" || value.type === "copy-yesterday";
+}
+
+function isGroceryItem(value: unknown): boolean {
+  return (
+    isRow(value) &&
+    isText(value.key) &&
+    isText(value.name) &&
+    isText(value.department) &&
+    isListOf((row) => isRow(row) && Nutrients_known(row.amount) && isText(row.unit))(value.quantities) &&
+    isTextList(value.notes) &&
+    isTextList(value.from)
+  );
+}
 
 function isIngredient(value: unknown): boolean {
   return (
     isRow(value) &&
+    isText(value.id) &&
     isText(value.name) &&
     isText(value.text) &&
     (value.amount == null || Nutrients_known(value.amount)) &&
     Array.isArray(value.parts) &&
-    value.parts.every((part) => isRow(part) && isText(part.foodId) && Nutrients_known(part.grams)) &&
+    value.parts.every(
+      (part) =>
+        isRow(part) && isText(part.foodId) && Nutrients_known(part.grams) && isMissingOr(Nutrients_known)(part.servings)
+    ) &&
     (value.nutrients == null || isNutrients(value.nutrients))
   );
 }
@@ -65,12 +119,8 @@ function isMealItem(value: unknown): boolean {
     return false;
   }
   return value.kind === "custom"
-    ? isText(value.name) && isNutrients(value.nutrients)
-    : (value.kind === "food" || value.kind === "recipe") && isText(value.id);
-}
-
-function isTextList(value: unknown): boolean {
-  return Array.isArray(value) && value.every(isText);
+    ? isText(value.name) && isNutrients(value.nutrients) && isMissingOr(isUnknownList)(value.unknown)
+    : (value.kind === "food" || value.kind === "recipe") && isText(value.id) && isPortion(value);
 }
 
 const CHECKS: Record<IBackupTable, (row: IRow) => boolean> = {
@@ -82,23 +132,52 @@ const CHECKS: Record<IBackupTable, (row: IRow) => boolean> = {
     isTextList(row.steps) &&
     isTextList(row.tags) &&
     isTextList(row.mealTypes) &&
-    (row.override == null || isNutrients(row.override)),
-  foods: (row) => isText(row.name) && isNutrients(row.nutrients),
-  meals: (row) => isText(row.name) && Array.isArray(row.items) && row.items.every(isMealItem),
+    isText(row.cuisine) &&
+    isText(row.notes) &&
+    isText(row.time) &&
+    Nutrients_known(row.timeMinutes) &&
+    isMissingOr(isRow)(row.source) &&
+    isMissingOr(isPhoto)(row.photo) &&
+    isMissingOr(isPortion)(row.lastPortion) &&
+    isMissingOr(isNutrients)(row.override),
+  foods: (row) =>
+    isText(row.name) &&
+    isNutrients(row.nutrients) &&
+    isMissingOr(isPositive)(row.servingGrams) &&
+    isMissingOr(isListOf(isSavedPortion))(row.portions),
+  meals: (row) =>
+    isText(row.name) &&
+    isListOf(isMealItem)(row.items) &&
+    isMissingOr(isListOf(isSavedPortion))(row.portions) &&
+    isMissingOr(isPortion)(row.defaultPortion) &&
+    isMissingOr(isPortion)(row.lastPortion) &&
+    isMissingOr(isNutrients)(row.override),
   logs: (row) =>
+    [...TARGET_KINDS, "quick"].includes(String(row.kind)) &&
     isText(row.name) &&
     isText(row.date) &&
     LocalDay_isValid(row.date as string) &&
-    isText(row.at) &&
+    !Number.isNaN(Date.parse(String(row.at))) &&
     isText(row.sectionId) &&
     isNutrients(row.nutrients) &&
-    isRow(row.portion) &&
-    Array.isArray(row.unknown),
-  days: (row) => isText(row.date) && LocalDay_isValid(row.date as string),
-  tags: (row) => isText(row.name) && typeof row.enabled === "boolean",
-  grocery: (row) => Array.isArray(row.items),
-  plan: (row) => isText(row.date) && isText(row.recipeId) && isPositive(row.servings),
+    isPortion(row.portion) &&
+    isUnknownList(row.unknown),
+  days: (row) =>
+    isText(row.date) &&
+    LocalDay_isValid(row.date as string) &&
+    isMissingOr((value) => Object.keys(DAY_TYPE_LABELS).includes(String(value)))(row.dayType),
+  tags: (row) =>
+    isText(row.name) &&
+    isText(row.location) &&
+    typeof row.enabled === "boolean" &&
+    isMissingOr(isTagAction)(row.action),
+  grocery: (row) => isListOf(isGroceryItem)(row.items),
+  plan: (row) => isText(row.date) && isText(row.sectionId) && isText(row.recipeId) && isPositive(row.servings),
 };
+
+function hasOwnKey(table: IBackupTable, key: string, row: IRow): boolean {
+  return key !== "__proto__" && (table === "days" ? row.date === key : row.id === key);
+}
 
 export type IBackupRead = { success: true; backup: INutritionBackup } | { success: false; errors: string[] };
 
@@ -122,7 +201,8 @@ export function Backup_validate(json: unknown): IBackupRead {
   if (json.format === RECIPE_FORMAT && isRow(json.recipe) && isText(json.recipe.id)) {
     const foods = isRow(json.foods) ? json.foods : {};
     const data = { recipes: { [json.recipe.id as string]: json.recipe }, foods };
-    return Backup_validate({ format: BACKUP_FORMAT, schemaVersion: json.schemaVersion, exportedAt: "", data });
+    const read = Backup_validate({ format: BACKUP_FORMAT, schemaVersion: json.schemaVersion, exportedAt: "", data });
+    return read.success ? { success: true, backup: { ...read.backup, single: true } } : read;
   }
   if (json.format !== BACKUP_FORMAT || !isRow(json.data)) {
     return { success: false, errors: ["This file isn't a nutrition backup or a recipe from this app."] };
@@ -145,7 +225,7 @@ function tableErrors(table: IBackupTable, value: unknown): string[] {
     return [`"${table}" isn't a list the app can read.`];
   }
   return Object.entries(value)
-    .filter(([key, row]) => key === "__proto__" || !isRow(row) || !CHECKS[table](row))
+    .filter(([key, row]) => !isRow(row) || !hasOwnKey(table, key, row) || !CHECKS[table](row))
     .map(([key]) => `"${table}" has an entry the app can't read: ${key.slice(0, 60)}`);
 }
 
@@ -165,7 +245,18 @@ function stamp(row: unknown): number {
   return Math.max(updatedAt ?? 0, deletedAt ?? 0);
 }
 
-export function Backup_planMerge(current: INutritionData, backup: INutritionBackup): IImportPlan {
+export function Backup_wantsSettings(current: INutritionData, backup: INutritionBackup): boolean {
+  const hasTargets = Object.values(current.settings.targets).some((targets) =>
+    Object.values(targets).some(Target_isSet)
+  );
+  return backup.data.settings != null && !hasTargets;
+}
+
+export function Backup_planMerge(
+  current: INutritionData,
+  backup: INutritionBackup,
+  withSettings: boolean = Backup_wantsSettings(current, backup)
+): IImportPlan {
   const plan: IImportPlan = { writes: [], counts: emptyCounts() };
   for (const table of TABLES) {
     const mine = current[table] as Record<string, unknown>;
@@ -179,7 +270,8 @@ export function Backup_planMerge(current: INutritionData, backup: INutritionBack
       plan.writes.push({ store: table, key, value });
     }
   }
-  if (!current.settings.setupDone && backup.data.settings != null) {
+  const settings = Settings_merge(backup.data.settings);
+  if (withSettings && JSON.stringify(settings) !== JSON.stringify(Settings_merge(current.settings))) {
     plan.writes.push({ store: "settings", key: "settings", value: backup.data.settings });
   }
   plan.writes.push({ store: "meta", key: "meta", value: mergedMeta(current, backup) });

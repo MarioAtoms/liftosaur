@@ -1,12 +1,28 @@
+type IListener = () => void;
+
 const stack: (() => void)[] = [];
+const listeners = new Set<IListener>();
 
 export function SheetStack_push(close: () => void): () => void {
   stack.push(close);
+  listeners.forEach((listener) => listener());
   return () => {
     const index = stack.indexOf(close);
     if (index >= 0) {
       stack.splice(index, 1);
+      listeners.forEach((listener) => listener());
     }
+  };
+}
+
+export function SheetStack_count(): number {
+  return stack.length;
+}
+
+export function SheetStack_listen(listener: IListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
   };
 }
 

@@ -123,6 +123,10 @@ function Overview(props: { report: INutritionReport }): JSX.Element {
   const facts: [string, string][] = [
     ["Average protein", report.countedDays > 0 ? Nutrients_formatWithUnit(averages, "protein") : "–"],
     ["Average calories", report.countedDays > 0 ? Nutrients_formatWithUnit(averages, "calories") : "–"],
+    ...(["carbs", "fat", "fiber", "satFat"] as const).map((key): [string, string] => [
+      `Average ${NUTRIENT_LABELS[key].toLowerCase()}`,
+      report.countedDays > 0 ? Nutrients_formatWithUnit(averages, key) : "–",
+    ]),
     ["Days in protein range", `${report.proteinDays} of ${report.countedDays}`],
     ["Days in calorie range", `${report.calorieDays} of ${report.countedDays}`],
     ["Days logged", `${report.loggedDays} of 7`],

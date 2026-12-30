@@ -1,5 +1,5 @@
 import { Food_containsDairy, Recipe_containsDairy } from "./foods";
-import { Recipe_perServing, Recipe_versions } from "./recipes";
+import { Recipe_forLogging, Recipe_isListed, Recipe_perServing, Recipe_versions } from "./recipes";
 import { IFood, INutritionData, IRecipe, IRecipeFilter, IRecipeSort, ISavedMeal } from "./types";
 
 export function Search_normalize(text: string): string {
@@ -95,7 +95,7 @@ export function Search_recipes(
 ): IRecipe[] {
   const words = Search_words(filter.query);
   const rows = Object.values(data.recipes)
-    .filter((recipe) => recipe.deletedAt == null && recipe.versionOf == null)
+    .filter((recipe) => recipe.deletedAt == null && Recipe_isListed(recipe, data.recipes))
     .filter((recipe) => (recipe.archived ?? false) === filter.archived)
     .filter((recipe) => !filter.favoritesOnly || recipe.favorite === true)
     .filter((recipe) => filter.mealType == null || recipe.mealTypes.includes(filter.mealType))
@@ -104,7 +104,7 @@ export function Search_recipes(
     .filter((recipe) => filter.maxMinutes == null || recipe.timeMinutes <= filter.maxMinutes)
     .map((recipe) => ({
       recipe,
-      total: Recipe_perServing(recipe, data.foods).nutrients,
+      total: Recipe_perServing(Recipe_forLogging(recipe, data.recipes), data.foods).nutrients,
       nameScore: Search_score(recipe.name, words),
       score: Math.max(
         Search_score(recipeText(recipe), words),

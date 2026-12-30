@@ -2,7 +2,7 @@ import { NutritionDb_indexedDb } from "./db";
 import { Link_base, INutritionLink } from "./links";
 import { NutritionLaunch_assetBase } from "./launch";
 import { IRoute, NavStack_forScreen } from "./navStack";
-import { IQuickContext, IQuickResult, QuickLog_run } from "./quickLog";
+import { IQuickContext, IQuickResult, QuickLog_run, QuickLog_withPortion } from "./quickLog";
 import { NutritionPrefs_get, NutritionPrefs_set } from "./prefs";
 import { INutritionStore, Store_broadcastChannel, Store_create } from "./store";
 import { ILogEntry } from "./types";
@@ -76,10 +76,32 @@ export function Quick_dismiss(): void {
   setQuick({ result: undefined, error: undefined, running: false, fromLink: false });
 }
 
-export async function Quick_run(link: INutritionLink, via: ILogEntry["via"], fromLink: boolean): Promise<void> {
+let openedByLink = false;
+
+export function Session_openedByLink(): boolean {
+  return openedByLink;
+}
+
+export function Session_closed(): void {
+  openedByLink = false;
+}
+
+export function Quick_run(link: INutritionLink, via: ILogEntry["via"], fromLink: boolean): Promise<void> {
+  openedByLink = openedByLink || fromLink;
+  return settle(() => QuickLog_run(link, Session_quickContext(), via), fromLink);
+}
+
+export function Quick_runPortion(
+  request: Parameters<typeof QuickLog_withPortion>[0],
+  choice: Parameters<typeof QuickLog_withPortion>[1]
+): Promise<void> {
+  return settle(() => QuickLog_withPortion(request, choice, Session_quickContext()), quick.fromLink);
+}
+
+async function settle(act: () => Promise<IQuickResult>, fromLink: boolean): Promise<void> {
   setQuick({ running: true, result: undefined, error: undefined, fromLink });
   try {
-    const result = await QuickLog_run(link, Session_quickContext(), via);
+    const result = await act();
     if (result.type === "open") {
       Route_open(NavStack_forScreen(result.screen, result.id));
       setQuick({ running: false, fromLink: false });
@@ -112,13 +134,15 @@ export function Route_open(stack: IRoute[]): void {
 
 export function Route_listen(listener: (stack: IRoute[]) => void): () => void {
   routeListener = listener;
+  if (initialRoute != null) {
+    listener(initialRoute);
+    initialRoute = undefined;
+  }
   return () => {
     routeListener = undefined;
   };
 }
 
-export function Route_takeInitial(): IRoute[] | undefined {
-  const stack = initialRoute;
-  initialRoute = undefined;
-  return stack;
+export function Route_initial(): IRoute[] | undefined {
+  return initialRoute;
 }

@@ -1,6 +1,6 @@
 import { Amount_convert, Amount_format, Amount_kind, Amount_unitLabel } from "./amounts";
 import { Search_normalize } from "./foodSearch";
-import { Recipe_scale } from "./recipes";
+import { Recipe_forLogging, Recipe_scale } from "./recipes";
 import {
   IFood,
   IGroceryItem,
@@ -51,10 +51,11 @@ export function Grocery_ingredients(
   source: IGrocerySource
 ): { ingredient: IIngredient; from: string }[] {
   if (source.recipeId != null) {
-    const recipe = data.recipes[source.recipeId];
-    if (recipe == null) {
+    const root = data.recipes[source.recipeId];
+    if (root == null) {
       return [];
     }
+    const recipe = Recipe_forLogging(root, data.recipes);
     return Recipe_scale(recipe, source.servings).ingredients.map((ingredient) => ({ ingredient, from: recipe.name }));
   }
   const meal = source.mealId != null ? data.meals[source.mealId] : undefined;
@@ -136,6 +137,9 @@ function addIngredient(
   const quantity = lineQuantity(line, options);
   if (quantity != null) {
     item.quantities = mergeQuantity(item.quantities, quantity, food);
+  }
+  if (item.checked) {
+    item.checked = false;
   }
   if (options.riceAsDry && ingredient !== line && !item.notes.includes(DRY_RICE_NOTE)) {
     item.notes.push(DRY_RICE_NOTE);

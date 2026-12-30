@@ -4,7 +4,7 @@ import { CheckInButton } from "./checkInButton";
 import { Heading, LinkRow } from "./ui";
 
 export function MoreScreen(): JSX.Element {
-  const { go, host } = useNutrition();
+  const { go, close } = useNutrition();
   return (
     <div className="pb-8" data-testid="more-screen">
       <CheckInButton />
@@ -45,8 +45,14 @@ export function MoreScreen(): JSX.Element {
         detail="Add USDA and Open Food Facts foods"
         onClick={() => go({ name: "food-data" })}
       />
+      <LinkRow
+        name="more-deleted"
+        title="Deleted items"
+        detail="Put back recipes, usuals, foods and tags"
+        onClick={() => go({ name: "deleted" })}
+      />
       <Heading>Workouts</Heading>
-      <LinkRow name="more-close" title="Back to workouts" onClick={host.close} />
+      <LinkRow name="more-close" title="Back to workouts" onClick={close} />
     </div>
   );
 }

@@ -1,24 +1,18 @@
 import { JSX, useDeferredValue, useState } from "react";
 import { Amount_format } from "../amounts";
 import { Search_foods } from "../foodSearch";
-import { Food_forPortion } from "../foods";
+import { Food_containsDairy, Food_forPortion } from "../foods";
 import { PortionText_parse, PortionText_units } from "../portionText";
 import { IFood, IPortion } from "../types";
 import { useNutrition } from "./context";
+import { DairyNote } from "./dairyNote";
 import { MacroLine, NutrientGrid } from "./macros";
 import { Button, Chip, ChipRow, Field, NumberField, Stack } from "./ui";
-
-function gramsFor(food: IFood, portion: IPortion | undefined): number | undefined {
-  if (portion?.grams != null) {
-    return portion.grams;
-  }
-  return portion?.servings != null ? portion.servings * (food.servingGrams ?? 1) : undefined;
-}
 
 export function FoodPicker(props: {
   action: string;
   startGrams?: number;
-  onPick: (food: IFood, grams: number, portion: IPortion) => void;
+  onPick: (food: IFood, portion: IPortion) => void;
   onText?: (text: string) => void;
 }): JSX.Element {
   const { data } = useNutrition();
@@ -36,12 +30,7 @@ export function FoodPicker(props: {
         action={props.action}
         startGrams={props.startGrams}
         onBack={() => setFood(undefined)}
-        onPick={(portion) => {
-          const grams = gramsFor(food, portion);
-          if (grams != null) {
-            props.onPick(food, grams, portion);
-          }
-        }}
+        onPick={(portion) => props.onPick(food, portion)}
       />
     );
   }
@@ -117,6 +106,7 @@ function FoodAmount(props: {
         ))}
       </ChipRow>
       {portion != null && <NutrientGrid total={Food_forPortion(food, portion)} />}
+      <DairyNote name={food.name} dairy={Food_containsDairy(food)} />
       <Button
         name="food-picker-submit"
         kind="primary"

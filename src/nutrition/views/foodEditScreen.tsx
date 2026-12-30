@@ -1,6 +1,6 @@
 import { JSX, useState } from "react";
 import { Diary_entriesFor, Diary_refreshed } from "../diary";
-import { FoodForm_from, FoodForm_read, IFoodForm } from "../foodForm";
+import { FoodForm_from, FoodForm_read, FoodForm_usesByWeight, IFoodForm } from "../foodForm";
 import { Link_build } from "../links";
 import { Session_base } from "../session";
 import { INutritionWrite } from "../types";
@@ -8,6 +8,7 @@ import { useNutrition } from "./context";
 import { Share_text } from "./files";
 import { NutrientFields } from "./nutrientFields";
 import { Button, Empty, Field, Notice, NumberField, Row, Select, Stack, Toggle } from "./ui";
+import { useUnsaved } from "./unsaved";
 
 export function FoodEditScreen(props: { id?: string }): JSX.Element {
   const { data, save, back, notify, newId } = useNutrition();
@@ -15,24 +16,28 @@ export function FoodEditScreen(props: { id?: string }): JSX.Element {
   const [id] = useState(() => props.id ?? newId());
   const [form, setForm] = useState(() => FoodForm_from(existing));
   const [error, setError] = useState<string>();
+  const [start] = useState(form);
+  const saved = useUnsaved(JSON.stringify(form) !== JSON.stringify(start));
   if (props.id != null && (existing == null || existing.deletedAt != null)) {
     return <Empty>This food was deleted.</Empty>;
   }
   const change = (next: Partial<IFoodForm>): void => setForm({ ...form, ...next });
   const submit = async (): Promise<void> => {
-    const result = FoodForm_read(form, id, existing, Date.now());
+    const result = FoodForm_read(form, id, existing, Date.now(), FoodForm_usesByWeight(data, id));
     if (!result.success) {
       setError(result.error);
       return;
     }
     setError(undefined);
     if (await save([{ store: "foods", key: id, value: result.food }], `Saved ${result.food.name}`)) {
+      saved();
       back();
     }
   };
   const remove = async (): Promise<void> => {
     const value = { ...existing!, deletedAt: Date.now() };
     if (await save([{ store: "foods", key: id, value }], `Deleted ${existing!.name}`)) {
+      saved();
       back();
     }
   };

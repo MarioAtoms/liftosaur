@@ -20,7 +20,6 @@ interface ISeed {
 const seed = seedJson as unknown as ISeed;
 
 export const SEED_DISCLAIMER = seed.disclaimer;
-export const SEED_TITLE = seed.title;
 export const SEED_ROTATION = seed.rotation;
 
 export function Seed_recipes(): IRecipe[] {

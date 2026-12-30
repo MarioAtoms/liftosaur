@@ -2,7 +2,7 @@ import { Amount_parse } from "./amounts";
 import { Food_containsDairy } from "./foods";
 import { Barcode_clean } from "./foodSources";
 import { INutrientForm, NutrientForm_read, NutrientForm_text } from "./nutrientForm";
-import { IFood } from "./types";
+import { IFood, INutritionData } from "./types";
 
 export interface IFoodForm {
   name: string;
@@ -32,11 +32,31 @@ export function FoodForm_from(food: IFood | undefined, barcode?: string): IFoodF
 
 export type IFoodFormResult = { success: true; food: IFood } | { success: false; error: string };
 
-export function FoodForm_read(form: IFoodForm, id: string, base: IFood | undefined, now: number): IFoodFormResult {
+export function FoodForm_usesByWeight(data: INutritionData, foodId: string): number {
+  const recipes = Object.values(data.recipes).filter(
+    (recipe) =>
+      recipe.deletedAt == null &&
+      recipe.ingredients.some((row) => row.parts.some((part) => part.foodId === foodId && part.servings == null))
+  );
+  const meals = Object.values(data.meals).filter(
+    (meal) =>
+      meal.deletedAt == null &&
+      meal.items.some((item) => item.kind === "food" && item.id === foodId && item.servings == null)
+  );
+  return recipes.length + meals.length;
+}
+
+export function FoodForm_read(
+  form: IFoodForm,
+  id: string,
+  base: IFood | undefined,
+  now: number,
+  usesByWeight: number = 0
+): IFoodFormResult {
   if (form.name.trim() === "") {
     return { success: false, error: "Give the food a name." };
   }
-  const nutrients = NutrientForm_read(form.nutrients);
+  const nutrients = NutrientForm_read(form.nutrients, base?.nutrients);
   if (Object.keys(nutrients).length === 0) {
     return { success: false, error: "Enter at least one nutrient." };
   }
@@ -44,7 +64,12 @@ export function FoodForm_read(form: IFoodForm, id: string, base: IFood | undefin
   if (form.barcode.trim() !== "" && barcode == null) {
     return { success: false, error: "A barcode has 8 to 14 digits." };
   }
-  const grams = Amount_parse(form.servingGrams);
+  const typed = Amount_parse(form.servingGrams);
+  const grams = typed != null && typed > 0 ? typed : undefined;
+  if (form.per === "serving" && grams == null && usesByWeight > 0) {
+    const places = usesByWeight === 1 ? "A recipe or usual uses" : `${usesByWeight} recipes or usuals use`;
+    return { success: false, error: `${places} this food by weight. Enter what one serving weighs.` };
+  }
   const food: IFood = {
     ...base,
     id,
@@ -53,7 +78,7 @@ export function FoodForm_read(form: IFoodForm, id: string, base: IFood | undefin
     source: base?.source ?? "Entered by hand",
     per: form.per,
     servingLabel: form.servingLabel.trim() || undefined,
-    servingGrams: grams != null && grams > 0 ? grams : undefined,
+    servingGrams: grams,
     barcode,
     department: form.department,
     dairy: form.dairy,
