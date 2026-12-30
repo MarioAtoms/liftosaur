@@ -27,10 +27,9 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
   const [form, setForm] = useState(() => NutrientForm_text(recipe.override ?? {}));
   const [error, setError] = useState<string>();
   const change = (next: Partial<IRecipe>): void => setRecipe({ ...recipe, ...next });
+  const cookedGrams = Amount_parse(text.cooked) || undefined;
   const changeIngredients = (next: IRecipe): void => {
-    if (recipe.cookedGrams != null && next.cookedGrams == null) {
-      setText({ ...text, cooked: "" });
-    }
+    setText({ ...text, cooked: next.cookedGrams != null ? text.cooked : "" });
     setRecipe(next);
   };
   const manual = recipe.override != null;
@@ -52,7 +51,7 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
         .map((tag) => tag.trim().toLowerCase())
         .filter((tag) => tag !== ""),
       timeMinutes: minutes,
-      cookedGrams: Amount_parse(text.cooked) || undefined,
+      cookedGrams,
       time: recipe.time !== "" ? recipe.time : minutes > 0 ? `${minutes} min` : "",
       override: manual ? NutrientForm_read(form, recipe.override) : undefined,
       updatedAt: Date.now(),
@@ -101,7 +100,7 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
         </div>
       </Stack>
       <Heading>Ingredients</Heading>
-      <IngredientList recipe={recipe} onChange={changeIngredients} />
+      <IngredientList recipe={{ ...recipe, cookedGrams }} onChange={changeIngredients} />
       <div className="mt-3">
         <NumberField
           label="Weight of the whole cooked batch in grams (optional)"

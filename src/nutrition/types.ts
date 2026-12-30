@@ -152,6 +152,8 @@ export interface ILogEntry {
   estimated: boolean;
   containsRice?: boolean;
   adjusted?: boolean;
+  servingWeight?: { raw?: number; cooked?: number };
+  fixed?: INutrients;
   via: "tap" | "nfc" | "link" | "copy" | "import";
   updatedAt?: number;
 }

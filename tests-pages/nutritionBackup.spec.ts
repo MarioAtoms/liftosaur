@@ -1,17 +1,6 @@
 import { readFileSync } from "fs";
 import { expect, Page, test } from "@playwright/test";
-import { APP, picture, savedLogs, SMOOTHIE } from "./nutritionPagesUtils";
-
-async function startWithProgram(page: Page): Promise<void> {
-  await page.goto(`${APP}?skipintro=1&nosync=true`);
-  await page.getByTestId("program-select-builtin").click();
-  await page
-    .getByRole("button", { name: /Basic Beginner/ })
-    .first()
-    .click();
-  await page.getByTestId("clone-program").click();
-  await expect(page.getByTestId("footer-nutrition")).toBeVisible();
-}
+import { picture, savedLogs, SMOOTHIE, startWithProgram } from "./nutritionPagesUtils";
 
 async function openFile(page: Page, name: string, json: object): Promise<void> {
   const chooser = page.waitForEvent("filechooser");

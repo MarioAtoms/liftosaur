@@ -1,7 +1,7 @@
 import { Amount_format, Amount_parse, Amount_toGrams } from "./amounts";
 import { Food_defaultPortion, Food_servingLabel, Meal_needsWeight } from "./foods";
 import { Recipe_batchGrams, Recipe_forLogging } from "./recipes";
-import { IFood, INutritionData, IPortion, IRecipe, ITargetKind } from "./types";
+import { IFood, ILogEntry, INutritionData, IPortion, IRecipe, ITargetKind } from "./types";
 
 export interface IPortionUnit {
   id: string;
@@ -9,6 +9,9 @@ export interface IPortionUnit {
 }
 
 const GRAMS: IPortionUnit = { id: "g", label: "grams" };
+const SERVINGS: IPortionUnit = { id: "serving", label: "servings" };
+const COOKED: IPortionUnit = { id: "cooked", label: "grams, cooked" };
+const RAW: IPortionUnit = { id: "g", label: "grams, before cooking" };
 const OUNCES: IPortionUnit = { id: "oz", label: "ounces" };
 
 export function PortionText_units(
@@ -18,14 +21,13 @@ export function PortionText_units(
   logged?: IRecipe
 ): IPortionUnit[] {
   if (kind === "meal") {
-    return Meal_needsWeight(data.meals[id]) ? [GRAMS, OUNCES] : [{ id: "serving", label: "servings" }];
+    return Meal_needsWeight(data.meals[id]) ? [GRAMS, OUNCES] : [SERVINGS];
   }
   if (kind === "recipe") {
-    const serving = { id: "serving", label: "servings" };
     const recipe = logged ?? Recipe_forLogging(data.recipes[id], data.recipes);
-    const cooked = recipe.cookedGrams != null ? [{ id: "cooked", label: "grams, cooked" }] : [];
-    const raw = Recipe_batchGrams(recipe) > 0 ? [{ id: "g", label: "grams, before cooking" }] : [];
-    return [serving, ...cooked, ...raw];
+    const cooked = recipe.cookedGrams != null ? [COOKED] : [];
+    const raw = Recipe_batchGrams(recipe) > 0 ? [RAW] : [];
+    return [SERVINGS, ...cooked, ...raw];
   }
   const food = data.foods[id];
   const units: IPortionUnit[] = [];
@@ -40,6 +42,23 @@ export function PortionText_units(
   }
   (food.portions ?? []).forEach((portion, index) => units.push({ id: `p${index}`, label: portion.label }));
   return units;
+}
+
+export function PortionText_entryUnits(data: INutritionData, entry: ILogEntry): IPortionUnit[] {
+  const { grams, cooked } = entry.portion;
+  const own = grams == null ? SERVINGS : cooked ? COOKED : entry.kind === "recipe" ? RAW : GRAMS;
+  if (entry.kind === "recipe") {
+    const { servingWeight } = entry;
+    const weights = [...(servingWeight?.cooked ? [COOKED] : []), ...(servingWeight?.raw ? [RAW] : [])];
+    return weights.length > 0 ? [SERVINGS, ...weights] : [own];
+  }
+  if (entry.kind === "food" && entry.refId != null && data.foods[entry.refId] != null) {
+    const units = PortionText_units(data, "food", entry.refId).filter(
+      (unit) => (unit.id !== "serving") === (grams != null)
+    );
+    return units.length > 0 ? units : [own];
+  }
+  return entry.kind === "meal" && grams != null ? [GRAMS, OUNCES] : [own];
 }
 
 function exactText(value: number, unit?: string): string {

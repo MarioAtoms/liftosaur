@@ -74,8 +74,8 @@ describe("Nutrition diary", () => {
   it("rescales the saved numbers when a portion is edited", async () => {
     const { data } = await seededStore();
     const entry = entryOf(data, "food", "ricecooked", { grams: 100 });
-    expect(Diary_changePortion(entry, { grams: 250 }, data).nutrients.calories).to.equal(325);
-    expect(Diary_changePortion(entry, { servings: 2 }, data)).to.equal(entry);
+    expect(Diary_changePortion(entry, { grams: 250 })!.nutrients.calories).to.equal(325);
+    expect(Diary_changePortion(entry, { servings: 2 })).to.equal(undefined);
   });
 
   it("undoes adding, editing and deleting", async () => {

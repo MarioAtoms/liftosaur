@@ -11,14 +11,14 @@ import {
   Recipe_containsRice,
 } from "./foods";
 import { LocalDay_add, LocalDay_minuteOfDay, LocalDay_of } from "./localDay";
-import { Nutrients_clean, Nutrients_missing, Nutrients_scale, Nutrients_sum } from "./nutrients";
+import { Nutrients_clean, Nutrients_missing, Nutrients_sum } from "./nutrients";
 import {
   Recipe_canMeasure,
   Recipe_isSame,
   Recipe_displayName,
   Recipe_forLogging,
   Recipe_forPortion,
-  Recipe_portionServings,
+  Recipe_servingWeight,
 } from "./recipes";
 import {
   IFood,
@@ -30,7 +30,6 @@ import {
   INutritionTotal,
   IPortion,
   IRecipe,
-  ISavedMeal,
   ITargetKind,
   NUTRIENT_KEYS,
 } from "./types";
@@ -131,6 +130,12 @@ export function Diary_build(data: INutritionData, request: ILogRequest, id: stri
   if (target.rice) {
     entry.containsRice = true;
   }
+  if (target.servingWeight != null) {
+    entry.servingWeight = target.servingWeight;
+  }
+  if (target.fixed != null) {
+    entry.fixed = target.fixed;
+  }
   if (request.recipe != null && !Recipe_isSame(request.recipe, data.recipes[request.id])) {
     entry.adjusted = true;
   }
@@ -145,6 +150,8 @@ interface IResolvedTarget {
   total: INutritionTotal;
   rice: boolean;
   estimated: boolean;
+  servingWeight?: ILogEntry["servingWeight"];
+  fixed?: INutrients;
 }
 
 const NOTHING: INutritionTotal = { nutrients: {}, unknown: [] };
@@ -178,6 +185,7 @@ function resolveTarget(data: INutritionData, request: ILogRequest): IResolvedTar
       portion: Recipe_canMeasure(recipe, portion) ? portion : undefined,
       total: Recipe_forPortion(recipe, portion, data.foods),
       rice: Recipe_containsRice(recipe, data),
+      servingWeight: Recipe_servingWeight(recipe),
       estimated: recipe.override == null,
     };
   }
@@ -194,6 +202,7 @@ function resolveTarget(data: INutritionData, request: ILogRequest): IResolvedTar
     portion,
     total: portion == null ? NOTHING : Meal_forPortion(meal, portion, data),
     rice: Meal_containsRice(meal, data),
+    fixed: Meal_needsWeight(meal) ? Meal_forPortion(meal, { grams: 0 }, data).nutrients : undefined,
     estimated: true,
   };
 }
@@ -219,47 +228,40 @@ export function Diary_quickAdd(
   };
 }
 
-export function Diary_changePortion(entry: ILogEntry, portion: IPortion, data: INutritionData): ILogEntry {
-  const meal = entry.kind === "meal" && entry.refId != null ? data.meals[entry.refId] : undefined;
-  if (meal != null && Meal_needsWeight(meal) && entry.portion.grams != null && portion.grams != null) {
-    return { ...entry, portion, nutrients: reweighed(entry, meal, portion, data) };
+// Everything here comes from the entry, so later changes to the recipe or usual don't change what it says you ate.
+export function Diary_changePortion(entry: ILogEntry, portion: IPortion): ILogEntry | undefined {
+  const before = servingsIn(entry, entry.portion);
+  const after = servingsIn(entry, portion);
+  const direct = sameUnit(entry.portion, portion);
+  if (!direct && (before == null || after == null)) {
+    return undefined;
   }
-  const factor = portionFactor(entry, portion, data);
-  if (factor == null) {
-    return entry;
-  }
-  return { ...entry, portion, nutrients: Nutrients_scale(entry.nutrients, factor) };
-}
-
-// A weighed usual can also hold foods with a fixed amount, and those stay as they were logged.
-function reweighed(entry: ILogEntry, meal: ISavedMeal, portion: IPortion, data: INutritionData): INutrients {
-  const fixed = Meal_forPortion(meal, { grams: 0 }, data).nutrients;
-  const factor = portion.grams! / entry.portion.grams!;
+  const factor = direct ?? after! / before!;
   const nutrients = { ...entry.nutrients };
   for (const key of NUTRIENT_KEYS) {
     const logged = entry.nutrients[key];
     if (logged != null) {
-      const same = Math.min(fixed[key] ?? 0, logged);
-      nutrients[key] = same + (logged - same) * factor;
+      const fixed = Math.min(entry.fixed?.[key] ?? 0, logged);
+      nutrients[key] = fixed + (logged - fixed) * factor;
     }
   }
-  return nutrients;
+  return { ...entry, portion, nutrients };
 }
 
-function portionFactor(entry: ILogEntry, portion: IPortion, data: INutritionData): number | undefined {
-  const { grams, cooked } = entry.portion;
-  if (grams != null && portion.grams != null && grams > 0 && Boolean(cooked) === Boolean(portion.cooked)) {
-    return portion.grams / grams;
+function sameUnit(before: IPortion, after: IPortion): number | undefined {
+  if (before.grams != null) {
+    const same = after.grams != null && Boolean(before.cooked) === Boolean(after.cooked);
+    return same && before.grams > 0 ? after.grams! / before.grams : undefined;
   }
-  if (entry.portion.servings != null && portion.servings != null && entry.portion.servings > 0) {
-    return portion.servings / entry.portion.servings;
+  return before.servings && after.servings != null ? after.servings / before.servings : undefined;
+}
+
+function servingsIn(entry: ILogEntry, portion: IPortion): number | undefined {
+  if (portion.grams == null) {
+    return entry.kind === "recipe" ? portion.servings : undefined;
   }
-  const recipe = entry.kind === "recipe" && entry.refId != null ? data.recipes[entry.refId] : undefined;
-  if (recipe == null) {
-    return undefined;
-  }
-  const before = Recipe_portionServings(recipe, entry.portion);
-  return before > 0 ? Recipe_portionServings(recipe, portion) / before : undefined;
+  const weight = portion.cooked ? entry.servingWeight?.cooked : entry.servingWeight?.raw;
+  return weight != null && weight > 0 ? portion.grams / weight : undefined;
 }
 
 export function Diary_refreshed(entry: ILogEntry, data: INutritionData): ILogEntry | undefined {

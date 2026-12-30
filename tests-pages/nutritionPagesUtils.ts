@@ -3,6 +3,17 @@ import { expect, Page } from "@playwright/test";
 export const APP = "/liftosaur/app/";
 export const SMOOTHIE = `${APP}?nutrition=log&meal=usual-orgain-smoothie`;
 
+export async function startWithProgram(page: Page): Promise<void> {
+  await page.goto(`${APP}?skipintro=1&nosync=true`);
+  await page.getByTestId("program-select-builtin").click();
+  await page
+    .getByRole("button", { name: /Basic Beginner/ })
+    .first()
+    .click();
+  await page.getByTestId("clone-program").click();
+  await expect(page.getByTestId("footer-nutrition")).toBeVisible();
+}
+
 export async function waitForOfflineCopy(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;

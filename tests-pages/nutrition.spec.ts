@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { APP, picture, savedLogs, skipSetup, SMOOTHIE, waitForOfflineCopy } from "./nutritionPagesUtils";
+import {
+  APP,
+  picture,
+  savedLogs,
+  skipSetup,
+  SMOOTHIE,
+  startWithProgram,
+  waitForOfflineCopy,
+} from "./nutritionPagesUtils";
 
 test("a link logs a meal once, and a reload doesn't log it again", async ({ page }) => {
   await page.goto(SMOOTHIE);
@@ -25,6 +33,7 @@ test("the same link twice in a row says so, and Undo takes the meal out", async 
 });
 
 test("a confirmation left behind doesn't come back later with its Undo", async ({ page }) => {
+  await startWithProgram(page);
   await page.goto(SMOOTHIE);
   await expect(page.getByTestId("quick-title")).toHaveText("Logged");
   await page.getByTestId("nutrition-close").click();

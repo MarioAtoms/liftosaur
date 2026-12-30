@@ -26,7 +26,7 @@ import { INutritionLink } from "../../src/nutrition/links";
 import { Log_plan } from "../../src/nutrition/logging";
 import { Plan_eaten } from "../../src/nutrition/mealPlan";
 import { NavStack_depth } from "../../src/nutrition/navStack";
-import { PortionText_start, PortionText_units } from "../../src/nutrition/portionText";
+import { PortionText_entryUnits, PortionText_start, PortionText_units } from "../../src/nutrition/portionText";
 import { IQuickResult, QuickLog_run, QuickLog_undo, QuickLog_withPortion } from "../../src/nutrition/quickLog";
 import {
   Draft_atOwnServings,
@@ -475,7 +475,7 @@ describe("Nutrition versions, plans and saved meals", () => {
     const calories = [before, after].map((row) => (row.type === "entry" ? row.entry.nutrients.calories! : 0));
     expect(calories[1]).to.be.closeTo(calories[0] * 2, 0.01);
     const oldEntry = (before as Extract<typeof before, { type: "entry" }>).entry;
-    const toServing = Diary_changePortion(oldEntry, { servings: 1 }, own);
+    const toServing = Diary_changePortion(oldEntry, { servings: 1 })!;
     expect(toServing.nutrients.calories).to.be.closeTo(Recipe_perServing(raw, data.foods).nutrients.calories!, 0.01);
     const [first] = recipe.ingredients;
     expect(Draft_rename(first, "renamed").parts).to.eql(first.parts);
@@ -499,9 +499,37 @@ describe("Nutrition versions, plans and saved meals", () => {
       const built = Diary_build(own, { ...request, portion: { grams } }, "a", NOON);
       return (built as Extract<typeof built, { type: "entry" }>).entry;
     });
-    const edited = Diary_changePortion(entries[0], { grams: 222 }, own);
+    const edited = Diary_changePortion(entries[0], { grams: 222 })!;
     expect(edited.nutrients.calories).to.be.closeTo(entries[1].nutrients.calories!, 0.01);
     expect(edited.nutrients.protein).to.be.closeTo(entries[1].nutrients.protein!, 0.01);
+  });
+
+  it("corrects an old entry from what was logged, not from today's recipe", async () => {
+    const { data } = await seededStore();
+    const recipe = { ...data.recipes[HUMMUS], cookedGrams: 600 };
+    const own = Store_apply(data, [{ store: "recipes", key: HUMMUS, value: recipe }]);
+    const request = { kind: "recipe", id: HUMMUS, portion: { grams: 300, cooked: true } };
+    const entry = build(own, request);
+    const later = Store_apply(own, Draft_versionWrites(own, recipe, { id: "v", name: "v", makeDefault: true }, NOON));
+    expect(PortionText_entryUnits(later, entry).map((unit) => unit.id)).to.eql(["serving", "cooked", "g"]);
+    expect(Diary_changePortion(entry, { grams: 150, cooked: true })!.nutrients.calories).to.be.closeTo(
+      entry.nutrients.calories! / 2,
+      0.01
+    );
+    const { servingWeight: _servingWeight, ...bare } = entry;
+    expect(Diary_changePortion(bare, { servings: 2 })).to.equal(undefined);
+    expect(PortionText_entryUnits(later, bare).map((unit) => unit.id)).to.eql(["cooked"]);
+  });
+
+  it("forgets the cooked weight when a recipe with an unweighed food changes", async () => {
+    const { data } = await seededStore();
+    const powder = { ...food("powder", {}), per: "serving" as const };
+    const base = { ...data.recipes[HUMMUS], cookedGrams: 600 };
+    const recipe = { ...base, ingredients: [...base.ingredients, Ingredient_fromFood("p", powder, { servings: 1 })] };
+    expect(Recipe_batchGrams(recipe)).to.equal(0);
+    const eaten = recipe.ingredients.find((item) => item.parts.length > 0)!;
+    expect(Draft_update(recipe, eaten.id, (item) => Ingredient_scale(item, 3)).cookedGrams).to.equal(undefined);
+    expect(Draft_update(recipe, eaten.id, (item) => Draft_rename(item, "x")).cookedGrams).to.equal(600);
   });
 
   it("keeps your own recipe and foods when a shared recipe file comes in", async () => {

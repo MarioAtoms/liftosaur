@@ -86,7 +86,9 @@ export async function QuickLog_run(
       if (kind == null) {
         return { type: "message", title: "Nothing logged", detail: NOT_FOUND };
       }
-      const request: ILogRequest = { kind, id: link.id, portion: link.portion, sectionId: link.sectionId, via };
+      const { grams, cooked } = link.portion ?? {};
+      const portion = cooked && kind !== "recipe" ? { grams } : link.portion;
+      const request: ILogRequest = { kind, id: link.id, portion, sectionId: link.sectionId, via };
       return logTarget(data, request, context, `log:${kind}:${link.id}:${portionKey(link.portion)}`);
     }
   }

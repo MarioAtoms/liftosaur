@@ -90,11 +90,29 @@ function ingredientWeight(ingredient: IIngredient): number | undefined {
 
 export function Recipe_withIngredients(recipe: IRecipe, ingredients: IIngredient[]): IRecipe {
   const next = { ...recipe, ingredients };
-  const change = Math.abs(Recipe_batchGrams(next) - Recipe_batchGrams(recipe));
-  return change < 1 ? next : { ...next, cookedGrams: undefined };
+  return weighed(ingredients) === weighed(recipe.ingredients) ? next : { ...next, cookedGrams: undefined };
 }
 
-const OWN_USE = ["favorite", "lastPortion", "updatedAt", "defaultVersionId"];
+// Seasonings count as no weight, so changing one keeps the weight of the cooked batch.
+function weighed(ingredients: IIngredient[]): string {
+  const rows = ingredients
+    .filter((ingredient) => !ingredient.sharing)
+    .map((ingredient) =>
+      ingredient.parts.length > 0
+        ? ingredient.parts
+        : (ingredientWeight(ingredient) ?? `${ingredient.amount} ${ingredient.unit}`)
+    );
+  return JSON.stringify(rows.filter((row) => row !== 0));
+}
+
+export function Recipe_servingWeight(recipe: IRecipe): { raw?: number; cooked?: number } {
+  const [raw, cooked] = [false, true].map(
+    (isCooked) => Recipe_batchGrams(recipe, isCooked) / Math.max(recipe.servings, 0.01) || undefined
+  );
+  return { ...(raw != null && { raw }), ...(cooked != null && { cooked }) };
+}
+
+const OWN_USE = ["favorite", "lastPortion", "updatedAt", "defaultVersionId", "versionOf"];
 
 export function Recipe_isSame(one: IRecipe, other: IRecipe | undefined): boolean {
   const text = (recipe: IRecipe | undefined): string =>

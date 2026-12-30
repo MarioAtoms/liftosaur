@@ -75,6 +75,10 @@ function isPortion(value: unknown): boolean {
   );
 }
 
+function isServingWeight(value: unknown): boolean {
+  return isRow(value) && isMissingOr(isPositive)(value.raw) && isMissingOr(isPositive)(value.cooked);
+}
+
 function isSavedPortion(value: unknown): boolean {
   return isRow(value) && (isText(value.name) || isText(value.label)) && isPositive(value.grams);
 }
@@ -168,6 +172,8 @@ const CHECKS: Record<IBackupTable, (row: IRow) => boolean> = {
     !Number.isNaN(Date.parse(String(row.at))) &&
     isText(row.sectionId) &&
     isNutrients(row.nutrients) &&
+    isMissingOr(isNutrients)(row.fixed) &&
+    isMissingOr(isServingWeight)(row.servingWeight) &&
     isPortion(row.portion) &&
     isUnknownList(row.unknown),
   days: (row) =>
@@ -322,7 +328,14 @@ function sharedRecipe(current: INutritionData, backup: INutritionBackup): INutri
   const { deletedAt, ...kept } = mine ?? {};
   const isNew = mine == null || (deletedAt != null && Recipe_isSame(plain, kept as IRecipe));
   const id = `${plain.id.slice(0, 60)}-${textHash(JSON.stringify({ ...plain, updatedAt: 0 }))}`;
-  const copy = { ...plain, id, origin: "custom" as const, name: `${plain.name} (shared)` };
+  const removed = current.recipes[id]?.deletedAt != null ? stamp(current.recipes[id]) + 1 : 0;
+  const copy = {
+    ...plain,
+    id,
+    origin: "custom" as const,
+    name: `${plain.name} (shared)`,
+    updatedAt: Math.max(plain.updatedAt ?? 0, removed),
+  };
   const row = isNew ? { ...plain, updatedAt: Math.max(plain.updatedAt ?? 0, stamp(mine ?? {}) + 1) } : copy;
   const recipes = mine != null && Recipe_isSame(plain, mine) ? {} : { [row.id]: row };
   return { ...backup, data: { recipes, foods: Object.fromEntries(foods) } };
