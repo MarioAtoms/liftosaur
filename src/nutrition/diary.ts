@@ -14,6 +14,7 @@ import { LocalDay_add, LocalDay_minuteOfDay, LocalDay_of } from "./localDay";
 import { Nutrients_clean, Nutrients_missing, Nutrients_scale, Nutrients_sum } from "./nutrients";
 import {
   Recipe_canMeasure,
+  Recipe_isSame,
   Recipe_displayName,
   Recipe_forLogging,
   Recipe_forPortion,
@@ -29,7 +30,9 @@ import {
   INutritionTotal,
   IPortion,
   IRecipe,
+  ISavedMeal,
   ITargetKind,
+  NUTRIENT_KEYS,
 } from "./types";
 
 export interface ILogRequest {
@@ -128,7 +131,7 @@ export function Diary_build(data: INutritionData, request: ILogRequest, id: stri
   if (target.rice) {
     entry.containsRice = true;
   }
-  if (request.recipe != null && request.recipe !== data.recipes[request.id]) {
+  if (request.recipe != null && !Recipe_isSame(request.recipe, data.recipes[request.id])) {
     entry.adjusted = true;
   }
   return { type: "entry", entry };
@@ -217,6 +220,10 @@ export function Diary_quickAdd(
 }
 
 export function Diary_changePortion(entry: ILogEntry, portion: IPortion, data: INutritionData): ILogEntry {
+  const meal = entry.kind === "meal" && entry.refId != null ? data.meals[entry.refId] : undefined;
+  if (meal != null && Meal_needsWeight(meal) && entry.portion.grams != null && portion.grams != null) {
+    return { ...entry, portion, nutrients: reweighed(entry, meal, portion, data) };
+  }
   const factor = portionFactor(entry, portion, data);
   if (factor == null) {
     return entry;
@@ -224,9 +231,25 @@ export function Diary_changePortion(entry: ILogEntry, portion: IPortion, data: I
   return { ...entry, portion, nutrients: Nutrients_scale(entry.nutrients, factor) };
 }
 
+// A weighed usual can also hold foods with a fixed amount, and those stay as they were logged.
+function reweighed(entry: ILogEntry, meal: ISavedMeal, portion: IPortion, data: INutritionData): INutrients {
+  const fixed = Meal_forPortion(meal, { grams: 0 }, data).nutrients;
+  const factor = portion.grams! / entry.portion.grams!;
+  const nutrients = { ...entry.nutrients };
+  for (const key of NUTRIENT_KEYS) {
+    const logged = entry.nutrients[key];
+    if (logged != null) {
+      const same = Math.min(fixed[key] ?? 0, logged);
+      nutrients[key] = same + (logged - same) * factor;
+    }
+  }
+  return nutrients;
+}
+
 function portionFactor(entry: ILogEntry, portion: IPortion, data: INutritionData): number | undefined {
-  if (entry.portion.grams != null && portion.grams != null && entry.portion.grams > 0) {
-    return portion.grams / entry.portion.grams;
+  const { grams, cooked } = entry.portion;
+  if (grams != null && portion.grams != null && grams > 0 && Boolean(cooked) === Boolean(portion.cooked)) {
+    return portion.grams / grams;
   }
   if (entry.portion.servings != null && portion.servings != null && entry.portion.servings > 0) {
     return portion.servings / entry.portion.servings;

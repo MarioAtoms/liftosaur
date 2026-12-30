@@ -67,9 +67,9 @@ export function Recipe_perServing(recipe: IRecipe, foods: Record<string, IFood>)
   return { nutrients, unknown };
 }
 
-export function Recipe_batchGrams(recipe: IRecipe): number {
-  if (recipe.cookedGrams != null) {
-    return recipe.cookedGrams;
+export function Recipe_batchGrams(recipe: IRecipe, cooked: boolean = false): number {
+  if (cooked) {
+    return recipe.cookedGrams ?? 0;
   }
   const weights = recipe.ingredients.filter((ingredient) => !ingredient.sharing).map(ingredientWeight);
   return weights.reduce<number>((sum, weight) => sum + (weight ?? NaN), 0) || 0;
@@ -88,13 +88,31 @@ function ingredientWeight(ingredient: IIngredient): number | undefined {
   return grams ?? (amount == null || unit == null || SPOON_OR_LESS.includes(unit) ? 0 : undefined);
 }
 
+export function Recipe_withIngredients(recipe: IRecipe, ingredients: IIngredient[]): IRecipe {
+  const next = { ...recipe, ingredients };
+  const change = Math.abs(Recipe_batchGrams(next) - Recipe_batchGrams(recipe));
+  return change < 1 ? next : { ...next, cookedGrams: undefined };
+}
+
+const OWN_USE = ["favorite", "lastPortion", "updatedAt", "defaultVersionId"];
+
+export function Recipe_isSame(one: IRecipe, other: IRecipe | undefined): boolean {
+  const text = (recipe: IRecipe | undefined): string =>
+    JSON.stringify(
+      Object.entries(recipe ?? {})
+        .filter(([key, value]) => value != null && !OWN_USE.includes(key))
+        .sort()
+    );
+  return one === other || text(one) === text(other);
+}
+
 export function Recipe_canMeasure(recipe: IRecipe, portion: IPortion): boolean {
-  return portion.grams == null || Recipe_batchGrams(recipe) > 0;
+  return portion.grams == null || Recipe_batchGrams(recipe, portion.cooked) > 0;
 }
 
 export function Recipe_portionServings(recipe: IRecipe, portion: IPortion): number {
   if (portion.grams != null) {
-    const perServing = Recipe_batchGrams(recipe) / Math.max(recipe.servings, 0.01);
+    const perServing = Recipe_batchGrams(recipe, portion.cooked) / Math.max(recipe.servings, 0.01);
     return perServing > 0 ? portion.grams / perServing : 0;
   }
   return portion.servings ?? 1;

@@ -1,6 +1,7 @@
 import { DAY_TYPE_LABELS, Target_isSet } from "./targets";
 import { LocalDay_isValid } from "./localDay";
 import { Nutrients_known } from "./nutrients";
+import { Recipe_isSame } from "./recipes";
 import { Report_build } from "./reports";
 import { Seed_meta } from "./seed";
 import { Settings_defaults, Settings_merge } from "./settings";
@@ -65,7 +66,13 @@ const isUnknownList = isListOf((value) => NUTRIENT_KEYS.some((key) => key === va
 const TARGET_KINDS = ["food", "recipe", "meal"];
 
 function isPortion(value: unknown): boolean {
-  return isRow(value) && isMissingOr(isPositive)(value.servings) && isMissingOr(isPositive)(value.grams);
+  const isFlag = isMissingOr((flag) => typeof flag === "boolean");
+  return (
+    isRow(value) &&
+    isMissingOr(isPositive)(value.servings) &&
+    isMissingOr(isPositive)(value.grams) &&
+    isFlag(value.cooked)
+  );
 }
 
 function isSavedPortion(value: unknown): boolean {
@@ -306,7 +313,30 @@ function mergedSettings(
     : { ...current.settings, targets: theirs.targets, schedule: theirs.schedule };
 }
 
-const REMEMBERED = ["lastPortion", "defaultPortion", "portions"];
+// A shared recipe never replaces your own copy of it, or the numbers of a food you already have.
+function sharedRecipe(current: INutritionData, backup: INutritionBackup): INutritionBackup {
+  const [theirs] = Object.values(backup.data.recipes ?? {});
+  const foods = Object.entries(backup.data.foods ?? {}).filter(([id]) => current.foods[id] == null);
+  const mine = theirs != null ? current.recipes[theirs.id] : undefined;
+  const { versionOf: _versionOf, defaultVersionId: _default, deletedAt: _deleted, ...plain } = theirs;
+  const { deletedAt, ...kept } = mine ?? {};
+  const isNew = mine == null || (deletedAt != null && Recipe_isSame(plain, kept as IRecipe));
+  const id = `${plain.id.slice(0, 60)}-${textHash(JSON.stringify({ ...plain, updatedAt: 0 }))}`;
+  const copy = { ...plain, id, origin: "custom" as const, name: `${plain.name} (shared)` };
+  const row = isNew ? { ...plain, updatedAt: Math.max(plain.updatedAt ?? 0, stamp(mine ?? {}) + 1) } : copy;
+  const recipes = mine != null && Recipe_isSame(plain, mine) ? {} : { [row.id]: row };
+  return { ...backup, data: { recipes, foods: Object.fromEntries(foods) } };
+}
+
+function textHash(text: string): string {
+  let hash = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (hash * 31 + text.charCodeAt(index)) % 4294967291;
+  }
+  return hash.toString(36);
+}
+
+const REMEMBERED = ["favorite", "lastPortion", "defaultPortion", "portions"];
 
 function withRemembered(row: unknown, other: unknown): unknown {
   const missing = REMEMBERED.filter((key) => (row as IRow)[key] == null && (other as IRow | undefined)?.[key] != null);
@@ -315,11 +345,8 @@ function withRemembered(row: unknown, other: unknown): unknown {
     : { ...(row as IRow), ...Object.fromEntries(missing.map((key) => [key, (other as IRow)[key]])) };
 }
 
-export function Backup_planMerge(
-  current: INutritionData,
-  backup: INutritionBackup,
-  withSettings?: boolean
-): IImportPlan {
+export function Backup_planMerge(current: INutritionData, file: INutritionBackup, withSettings?: boolean): IImportPlan {
+  const backup = file.single ? sharedRecipe(current, file) : file;
   const plan: IImportPlan = { writes: [], counts: emptyCounts() };
   for (const table of TABLES) {
     const mine = current[table] as Record<string, unknown>;

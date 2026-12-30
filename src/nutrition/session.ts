@@ -92,6 +92,9 @@ export function Session_openedByLink(): boolean {
 
 export function Session_closed(): void {
   openedByLink = false;
+  if (!quick.running) {
+    Quick_dismiss();
+  }
 }
 
 export function Quick_run(link: INutritionLink, via: ILogEntry["via"], fromLink: boolean): Promise<void> {
@@ -133,11 +136,23 @@ let routeListener: ((stack: IRoute[]) => void) | undefined;
 let initialRoute: IRoute[] | undefined;
 
 export function Route_open(stack: IRoute[]): void {
-  if (routeListener != null) {
-    routeListener(stack);
-  } else {
+  const listener = routeListener;
+  if (listener == null) {
     initialRoute = stack;
+  } else if (routeGuard != null) {
+    routeGuard(() => listener(stack));
+  } else {
+    listener(stack);
   }
+}
+
+let routeGuard: ((act: () => void) => void) | undefined;
+
+export function Route_guard(guard: (act: () => void) => void): () => void {
+  routeGuard = guard;
+  return () => {
+    routeGuard = undefined;
+  };
 }
 
 export function Route_listen(listener: (stack: IRoute[]) => void): () => void {

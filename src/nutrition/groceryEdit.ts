@@ -33,7 +33,11 @@ export function GroceryEdit_add(
   const item = Grocery_customItem(name, settings);
   const items = list?.items ?? [];
   const existing = items.find((row) => row.key === item.key || row.name.toLowerCase() === item.name.toLowerCase());
-  return existing != null ? GroceryEdit_change(list, existing.key, { have: false, checked: false }) : [...items, item];
+  if (existing == null) {
+    return [...items, item];
+  }
+  const bought = existing.checked ? { quantities: [], notes: [], from: [] } : {};
+  return GroceryEdit_change(list, existing.key, { have: false, checked: false, ...bought });
 }
 
 export function GroceryEdit_moveDepartment(settings: INutritionSettings, name: string, step: number): string[] {

@@ -2,7 +2,7 @@ import { JSX, useDeferredValue, useState } from "react";
 import { Amount_format } from "../amounts";
 import { Search_foods } from "../foodSearch";
 import { Food_containsDairy, Food_forPortion } from "../foods";
-import { PortionText_parse, PortionText_units } from "../portionText";
+import { PortionText_parse, PortionText_startFood, PortionText_units } from "../portionText";
 import { IFood, IPortion } from "../types";
 import { useNutrition } from "./context";
 import { DairyNote } from "./dairyNote";
@@ -83,8 +83,9 @@ function FoodAmount(props: {
   const { food, startGrams } = props;
   const units = PortionText_units(data, "food", food.id);
   const useGrams = startGrams != null && units.some((unit) => unit.id === "g");
-  const [unit, setUnit] = useState(useGrams ? "g" : units[0].id);
-  const [text, setText] = useState(useGrams ? Amount_format(startGrams, "g") : "1");
+  const [start] = useState(() => PortionText_startFood(units, food));
+  const [unit, setUnit] = useState(useGrams ? "g" : start.unit);
+  const [text, setText] = useState(useGrams ? Amount_format(startGrams, "g") : start.text);
   const portion = PortionText_parse(text, unit, food);
   return (
     <Stack>

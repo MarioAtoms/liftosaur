@@ -154,7 +154,10 @@ function RecipeRow(props: { recipe: IRecipe }): JSX.Element {
           <MacroLine total={Recipe_perServing(used, data.foods)} />
         </span>
       </button>
-      <FavoriteButton recipe={recipe} onToggle={(value) => save([{ store: "recipes", key: recipe.id, value }])} />
+      <FavoriteButton
+        recipe={recipe}
+        onToggle={(value) => save([{ store: "recipes", key: recipe.id, value, keepStamp: true }])}
+      />
     </div>
   );
 }
@@ -167,7 +170,7 @@ export function FavoriteButton(props: { recipe: IRecipe; onToggle: (recipe: IRec
       name={`favorite-${recipe.id}`}
       label={favorite ? `Remove ${recipe.name} from favorites` : `Add ${recipe.name} to favorites`}
       pressed={favorite}
-      onClick={() => props.onToggle({ ...recipe, favorite: !favorite, updatedAt: Date.now() })}
+      onClick={() => props.onToggle({ ...recipe, favorite: !favorite })}
       className={favorite ? "text-text-purple" : "text-icon-neutralsubtle"}
     >
       <IconStar filled={favorite} />

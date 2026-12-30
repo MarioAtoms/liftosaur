@@ -10,7 +10,13 @@ import {
   INutritionBackup,
 } from "../../src/nutrition/backup";
 import { Csv_importLogs } from "../../src/nutrition/csv";
-import { Diary_build, Diary_lastPortion, Diary_refreshed, Diary_toMealItems } from "../../src/nutrition/diary";
+import {
+  Diary_build,
+  Diary_changePortion,
+  Diary_lastPortion,
+  Diary_refreshed,
+  Diary_toMealItems,
+} from "../../src/nutrition/diary";
 import { Food_forPortion, Food_nameSuggestsDairy, Meal_forPortion } from "../../src/nutrition/foods";
 import { FoodForm_from, FoodForm_read, FoodForm_usesByWeight } from "../../src/nutrition/foodForm";
 import { EMPTY_RECIPE_FILTER, Search_recipes } from "../../src/nutrition/foodSearch";
@@ -26,7 +32,10 @@ import {
   Draft_atOwnServings,
   Draft_deleteWrites,
   Draft_fromEntry,
+  Draft_remove,
+  Draft_rename,
   Draft_swap,
+  Draft_update,
   Draft_versionWrites,
 } from "../../src/nutrition/recipeDraft";
 import {
@@ -451,8 +460,73 @@ describe("Nutrition versions, plans and saved meals", () => {
     expect(Recipe_batchGrams({ ...recipe, ingredients: [rice, cup] })).to.be.closeTo(436.6, 0.1);
     const broth = { ...cup, name: "mystery broth" };
     expect(Recipe_batchGrams({ ...recipe, ingredients: [rice, broth] })).to.equal(0);
-    expect(Recipe_batchGrams({ ...recipe, cookedGrams: 550 })).to.equal(550);
-    expect(Recipe_batchGrams(Recipe_scale({ ...recipe, cookedGrams: 550 }, recipe.servings * 2))).to.equal(1100);
+    expect(Recipe_batchGrams({ ...recipe, cookedGrams: 550 }, true)).to.equal(550);
+    expect(Recipe_batchGrams(Recipe_scale({ ...recipe, cookedGrams: 550 }, recipe.servings * 2), true)).to.equal(1100);
+  });
+
+  it("never reads a cooked weight as a weight before cooking", async () => {
+    const { data } = await seededStore();
+    const raw = data.recipes[HUMMUS];
+    const recipe = { ...raw, cookedGrams: Recipe_batchGrams(raw) / 2 };
+    const own = Store_apply(data, [{ store: "recipes", key: recipe.id, value: recipe }]);
+    const request = { kind: "recipe" as const, id: HUMMUS, via: "link" as const };
+    const before = Diary_build(own, { ...request, portion: { grams: 100 } }, "a", NOON);
+    const after = Diary_build(own, { ...request, portion: { grams: 100, cooked: true } }, "b", NOON);
+    const calories = [before, after].map((row) => (row.type === "entry" ? row.entry.nutrients.calories! : 0));
+    expect(calories[1]).to.be.closeTo(calories[0] * 2, 0.01);
+    const oldEntry = (before as Extract<typeof before, { type: "entry" }>).entry;
+    const toServing = Diary_changePortion(oldEntry, { servings: 1 }, own);
+    expect(toServing.nutrients.calories).to.be.closeTo(Recipe_perServing(raw, data.foods).nutrients.calories!, 0.01);
+    const [first] = recipe.ingredients;
+    expect(Draft_rename(first, "renamed").parts).to.eql(first.parts);
+    expect(Draft_update(recipe, first.id, (item) => Draft_rename(item, "renamed")).cookedGrams).to.equal(
+      recipe.cookedGrams
+    );
+    const changed = Draft_remove(recipe, recipe.ingredients.find((item) => item.parts.length > 0)!.id);
+    const next = Store_apply(own, [{ store: "recipes", key: HUMMUS, value: changed }]);
+    expect(Diary_build(next, { ...request, portion: { grams: 100, cooked: true } }, "c", NOON).type).to.equal(
+      "needs-portion"
+    );
+  });
+
+  it("changes only the weighed food when a mixed usual gets a new weight", async () => {
+    const { data } = await seededStore();
+    const rice = data.meals["usual-white-rice"];
+    const meal = { ...rice, items: [...rice.items, { kind: "food" as const, id: "egg", grams: 100 }] };
+    const own = Store_apply(data, [{ store: "meals", key: meal.id, value: meal }]);
+    const request = { kind: "meal" as const, id: meal.id, via: "tap" as const };
+    const entries = [111, 222].map((grams) => {
+      const built = Diary_build(own, { ...request, portion: { grams } }, "a", NOON);
+      return (built as Extract<typeof built, { type: "entry" }>).entry;
+    });
+    const edited = Diary_changePortion(entries[0], { grams: 222 }, own);
+    expect(edited.nutrients.calories).to.be.closeTo(entries[1].nutrients.calories!, 0.01);
+    expect(edited.nutrients.protein).to.be.closeTo(entries[1].nutrients.protein!, 0.01);
+  });
+
+  it("keeps your own recipe and foods when a shared recipe file comes in", async () => {
+    const { data } = await seededStore();
+    const foodId = data.recipes[HUMMUS].ingredients.flatMap((item) => item.parts)[0].foodId;
+    const theirs = Store_apply(data, [
+      { store: "recipes", key: HUMMUS, value: { ...data.recipes[HUMMUS], notes: "theirs", updatedAt: NOON + 9 } },
+      {
+        store: "foods",
+        key: foodId,
+        value: { ...data.foods[foodId], nutrients: { calories: 1 }, updatedAt: NOON + 9 },
+      },
+    ]);
+    const mine = Store_apply(data, [
+      { store: "recipes", key: HUMMUS, value: { ...data.recipes[HUMMUS], notes: "mine", updatedAt: NOON } },
+    ]);
+    const read = Backup_validate(JSON.parse(JSON.stringify(Backup_exportRecipe(theirs, theirs.recipes[HUMMUS]))));
+    const { backup } = read as Extract<typeof read, { success: true }>;
+    const after = Store_apply(mine, Backup_planMerge(mine, backup).writes);
+    expect(after.recipes[HUMMUS]).to.eql(mine.recipes[HUMMUS]);
+    expect(after.foods[foodId]).to.eql(mine.foods[foodId]);
+    const added = Object.values(after.recipes).filter((recipe) => mine.recipes[recipe.id] == null);
+    expect(added.map((recipe) => recipe.notes)).to.eql(["theirs"]);
+    const again = Backup_planMerge(after, backup);
+    expect([again.counts.recipes.added, again.counts.recipes.updated]).to.eql([0, 0]);
   });
 
   it("changes only the edited ingredient of a scaled recipe", async () => {

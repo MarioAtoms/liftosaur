@@ -93,7 +93,11 @@ export async function QuickLog_run(
 }
 
 function portionKey(portion: IPortion | undefined): string {
-  return portion?.grams != null ? `${portion.grams}g` : portion?.servings != null ? `${portion.servings}x` : "";
+  return portion?.grams != null
+    ? `${portion.grams}g${portion.cooked ? " cooked" : ""}`
+    : portion?.servings != null
+      ? `${portion.servings}x`
+      : "";
 }
 
 async function runTag(data: INutritionData, id: string, context: IQuickContext): Promise<IQuickResult> {

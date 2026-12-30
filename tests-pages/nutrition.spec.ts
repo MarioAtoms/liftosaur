@@ -24,6 +24,16 @@ test("the same link twice in a row says so, and Undo takes the meal out", async 
   expect(await savedLogs(page)).toHaveLength(0);
 });
 
+test("a confirmation left behind doesn't come back later with its Undo", async ({ page }) => {
+  await page.goto(SMOOTHIE);
+  await expect(page.getByTestId("quick-title")).toHaveText("Logged");
+  await page.getByTestId("nutrition-close").click();
+  await page.getByTestId("footer-nutrition").click();
+  await expect(page.getByTestId("protein-value")).toHaveText("42g");
+  await expect(page.getByTestId("quick-title")).toHaveCount(0);
+  expect(await savedLogs(page)).toHaveLength(1);
+});
+
 test("two windows opening the same link log it once", async ({ context }) => {
   const [first, second] = await Promise.all([context.newPage(), context.newPage()]);
   await Promise.all([first.goto(SMOOTHIE), second.goto(SMOOTHIE)]);

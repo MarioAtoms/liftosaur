@@ -39,8 +39,7 @@ export function FoodsScreen(): JSX.Element {
     { dairyFreeFirst: data.settings.dairyFreeFirst, limit: 100 }
   );
   const star = (food: IFood): void => {
-    const value = { ...food, favorite: !food.favorite, updatedAt: Date.now() };
-    save([{ store: "foods", key: food.id, value }]);
+    save([{ store: "foods", key: food.id, value: { ...food, favorite: !food.favorite }, keepStamp: true }]);
   };
   return (
     <div className="pb-8">

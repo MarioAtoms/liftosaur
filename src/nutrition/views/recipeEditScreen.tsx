@@ -27,6 +27,12 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
   const [form, setForm] = useState(() => NutrientForm_text(recipe.override ?? {}));
   const [error, setError] = useState<string>();
   const change = (next: Partial<IRecipe>): void => setRecipe({ ...recipe, ...next });
+  const changeIngredients = (next: IRecipe): void => {
+    if (recipe.cookedGrams != null && next.cookedGrams == null) {
+      setText({ ...text, cooked: "" });
+    }
+    setRecipe(next);
+  };
   const manual = recipe.override != null;
   const snapshot = JSON.stringify([recipe, text, form]);
   const [start] = useState(snapshot);
@@ -95,13 +101,13 @@ export function RecipeEditScreen(props: { id?: string; draft?: IRecipe }): JSX.E
         </div>
       </Stack>
       <Heading>Ingredients</Heading>
-      <IngredientList recipe={recipe} onChange={setRecipe} />
+      <IngredientList recipe={recipe} onChange={changeIngredients} />
       <div className="mt-3">
         <NumberField
           label="Weight of the whole cooked batch in grams (optional)"
           name="edit-cooked"
           value={text.cooked}
-          hint="Lets you log a bowl by its cooked weight. Weigh it again if you change the ingredients."
+          hint="Lets you log a bowl by its cooked weight. Weigh the batch again when the ingredients change."
           onText={(cooked) => setText({ ...text, cooked })}
         />
       </div>

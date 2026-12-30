@@ -22,13 +22,15 @@ export function NutritionLaunch_capture(href: string): INutritionLink | undefine
   if (!NutritionLaunch_isAvailable()) {
     return undefined;
   }
-  pending = Link_parse(href, NutritionLaunch_assetBase());
-  holdsModals = pending != null;
-  if (pending != null) {
+  const link = Link_parse(href, NutritionLaunch_assetBase());
+  if (link != null) {
+    pending = link;
+    holdsModals = true;
+    failedHref = undefined;
     setUrl(`${NutritionLaunch_assetBase()}/app/`);
     notify();
   }
-  return pending;
+  return link;
 }
 
 export function NutritionLaunch_hasPending(): boolean {

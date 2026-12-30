@@ -30,7 +30,13 @@ function round(value: number | undefined): number | null {
 
 export function Csv_exportLogs(entries: ILogEntry[], sections: IMealSection[]): string {
   const names = new Map(sections.map((section) => [section.id, section.name]));
-  const header = [...LOG_COLUMNS, ...NUTRIENT_KEYS.map((key) => NUTRIENT_COLUMNS[key]), "estimated", "incomplete"];
+  const header = [
+    ...LOG_COLUMNS,
+    ...NUTRIENT_KEYS.map((key) => NUTRIENT_COLUMNS[key]),
+    "estimated",
+    "incomplete",
+    "cooked",
+  ];
   const rows = [...entries]
     .sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at))
     .map((entry) => [
@@ -46,6 +52,7 @@ export function Csv_exportLogs(entries: ILogEntry[], sections: IMealSection[]): 
       ...NUTRIENT_KEYS.map((key) => round(entry.nutrients[key])),
       entry.estimated ? "yes" : "no",
       entry.unknown.map((key) => NUTRIENT_COLUMNS[key]).join(" "),
+      entry.portion.cooked ? "yes" : "",
     ]);
   return CSV_toString([header, ...rows]);
 }
@@ -128,7 +135,7 @@ function logFromRow(row: Record<string, string>, sections: IMealSection[], newId
     sectionId: section?.id ?? sections[0]?.id ?? "other",
     kind: kind ?? "quick",
     name: row.name,
-    portion: grams != null ? { grams } : { servings },
+    portion: grams == null ? { servings } : row.cooked === "yes" ? { grams, cooked: true } : { grams },
     nutrients,
     unknown: NUTRIENT_KEYS.filter((key) => nutrients[key] == null || partly.includes(NUTRIENT_COLUMNS[key])),
     estimated: row.estimated === "yes",

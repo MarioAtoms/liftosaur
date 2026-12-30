@@ -11,6 +11,7 @@ import {
   Recipe_perServing,
   Recipe_saveAsVersion,
   Recipe_scale,
+  Recipe_withIngredients,
 } from "./recipes";
 import { Nutrients_scale } from "./nutrients";
 import { Seed_recipe } from "./seed";
@@ -35,21 +36,17 @@ export function Draft_update(
   ingredientId: string,
   change: (ingredient: IIngredient) => IIngredient
 ): IRecipe {
-  return {
-    ...recipe,
-    cookedGrams: undefined,
-    ingredients: recipe.ingredients.map((item) => (item.id === ingredientId ? change(item) : item)),
-  };
+  const ingredients = recipe.ingredients.map((item) => (item.id === ingredientId ? change(item) : item));
+  return Recipe_withIngredients(recipe, ingredients);
 }
 
 export function Draft_remove(recipe: IRecipe, ingredientId: string): IRecipe {
   const ingredients = recipe.ingredients.filter((item) => item.id !== ingredientId);
-  return { ...recipe, cookedGrams: undefined, ingredients };
+  return Recipe_withIngredients(recipe, ingredients);
 }
 
 export function Draft_add(recipe: IRecipe, id: string, food: IFood, portion: IPortion): IRecipe {
-  const ingredients = [...recipe.ingredients, Ingredient_fromFood(id, food, portion)];
-  return { ...recipe, cookedGrams: undefined, ingredients };
+  return Recipe_withIngredients(recipe, [...recipe.ingredients, Ingredient_fromFood(id, food, portion)]);
 }
 
 export function Draft_addText(recipe: IRecipe, id: string, text: string): IRecipe {
@@ -63,7 +60,7 @@ export function Draft_addText(recipe: IRecipe, id: string, text: string): IRecip
     parts: [],
     nutrients: {},
   };
-  return { ...recipe, cookedGrams: undefined, ingredients: [...recipe.ingredients, ingredient] };
+  return Recipe_withIngredients(recipe, [...recipe.ingredients, ingredient]);
 }
 
 const FREE_UNITS = ["item", "g", "oz", "tsp", "tbsp", "cup", "can", "slice"];
@@ -100,6 +97,7 @@ export function Draft_atOwnServings(current: IRecipe, shown: IRecipe, changed: I
   return {
     ...changed,
     servings: current.servings,
+    cookedGrams: changed.cookedGrams != null ? current.cookedGrams : undefined,
     ingredients: changed.ingredients.map((item) =>
       item === before.get(item.id) ? own.get(item.id)! : Ingredient_scale(item, factor)
     ),

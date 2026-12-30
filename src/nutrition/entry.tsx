@@ -21,7 +21,13 @@ export function NutritionEntry_start(href: string): void {
   if (!NutritionLaunch_isAvailable()) {
     return;
   }
-  run(href);
+  const page = document as Document & { prerendering?: boolean };
+  if (page.prerendering) {
+    // Chrome can load a typed address before the person opens it.
+    page.addEventListener("prerenderingchange", () => run(href), { once: true });
+  } else {
+    run(href);
+  }
   window.addEventListener("hashchange", () => run(window.location.href));
 }
 

@@ -161,7 +161,7 @@ export function Amount_unitLabel(unit: string | null, amount: number): string {
 
 export function Portion_label(portion: IPortion, servingLabel: string = "serving"): string {
   if (portion.grams != null) {
-    return `${Amount_format(portion.grams, "g")} g`;
+    return `${Amount_format(portion.grams, "g")} g${portion.cooked ? " cooked" : ""}`;
   }
   const servings = portion.servings ?? 1;
   const text = Amount_format(servings);

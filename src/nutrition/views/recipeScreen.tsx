@@ -80,7 +80,10 @@ function RecipeDetail(props: { opened: IRecipe }): JSX.Element {
             {[recipe.cuisine, recipe.time, recipe.mealTypes.join(", ")].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <FavoriteButton recipe={root} onToggle={(value) => save([{ store: "recipes", key: root.id, value }])} />
+        <FavoriteButton
+          recipe={root}
+          onToggle={(value) => save([{ store: "recipes", key: root.id, value, keepStamp: true }])}
+        />
       </div>
       {versions.length > 1 && <Versions versions={versions} recipe={recipe} root={root} onPick={pick} />}
       <Card name="recipe-macros">

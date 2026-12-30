@@ -9,7 +9,7 @@ export type INutritionLink =
   | { type: "invalid"; reason: string };
 
 const SCREENS: ILinkScreen[] = ["today", "recipes", "favorites", "grocery", "nfc", "reports", "plan", "usuals"];
-const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
+const ID_PATTERN = /^[a-z0-9][a-z0-9_ -]{0,79}$/i;
 const MAX_SERVINGS = 50;
 const MAX_GRAMS = 10000;
 
@@ -54,7 +54,7 @@ function parseLog(params: URLSearchParams): INutritionLink {
     link.kind = kind;
   }
   if (grams != null) {
-    link.portion = { grams };
+    link.portion = params.get("cooked") === "1" ? { grams, cooked: true } : { grams };
   } else if (servings != null) {
     link.portion = { servings };
   }
@@ -129,6 +129,9 @@ export function Link_build(base: string, link: Exclude<INutritionLink, { type: "
     params.set(link.kind ?? "meal", link.id);
     if (link.portion?.grams != null) {
       params.set("grams", String(link.portion.grams));
+      if (link.portion.cooked) {
+        params.set("cooked", "1");
+      }
     } else if (link.portion?.servings != null && link.portion.servings !== 1) {
       params.set("servings", String(link.portion.servings));
     }

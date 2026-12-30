@@ -1,6 +1,13 @@
 import { ComponentType, JSX, useCallback, useEffect, useRef, useState } from "react";
 import { IRoute, ITabName, NavStack_depth, NavStack_tab } from "../navStack";
-import { Route_initial, Route_listen, Session_closed, Session_openedByLink, Session_store } from "../session";
+import {
+  Route_guard,
+  Route_initial,
+  Route_listen,
+  Session_closed,
+  Session_openedByLink,
+  Session_store,
+} from "../session";
 import { INutritionStore } from "../store";
 import { NutritionTheme_vars } from "../theme";
 import { INutritionHost, NutritionProvider, useNutrition, useStoreData } from "./context";
@@ -91,6 +98,7 @@ function Frame(): JSX.Element {
     }
   });
   useEffect(() => Session_closed, []);
+  useEffect(() => Route_guard(leave), [leave]);
   useEffect(() => {
     main.current?.scrollTo?.(0, 0);
   }, [routeKey]);

@@ -29,7 +29,7 @@ A link logs a meal or opens a screen. `<base>` is the app address, for example `
 
 Three values can follow a `log` link: `servings=1.5`, `grams=200` and `section=lunch`. With both amounts, the app uses `grams`.
 
-For a recipe, `grams` means the cooked weight once you enter the weight of the whole cooked batch in the recipe editor. Without it, `grams` means the weight before cooking, water included.
+For a recipe, `grams` means the weight before cooking, water included. `grams=200&cooked=1` means the cooked weight. It needs the weight of the whole cooked batch, which you enter in the recipe editor. Without that weight, the app asks for an amount and logs nothing.
 
 `meal=<id>` looks for the id in usuals first, then recipes, then foods.
 
@@ -109,9 +109,9 @@ An empty target for training, walking or rest falls back to **Every day**. A day
 ## Backups and files
 
 - **Me > Export data to JSON file** makes `liftosaur-YYYY-MM-DD.json` with an extra `nutrition` field. **Import data from JSON file** replaces workouts as before, then asks before it adds the nutrition part. An older file without the field leaves nutrition as it is.
-- **Nutrition > More > Backup, export and import** makes `nutrition-YYYYMMDD.json`. Opening it adds what is new or newer by id. A switch chooses between the targets and settings in the file and the ones on this device. It starts on when this device still has the default settings. A shared recipe file can only be added. Rows that can't be read are listed and left out. An older file also brings back log entries that you deleted since. **Replace everything instead** is a separate choice and offers a backup first.
+- **Nutrition > More > Backup, export and import** makes `nutrition-YYYYMMDD.json`. Opening it adds what is new or newer by id. A switch chooses between the targets and settings in the file and the ones on this device. It starts on when this device still has the default settings. A shared recipe file never changes what you have. If you have a different copy of that recipe, the file's one comes in beside it with (shared) in its name. Foods you have keep your numbers. Rows that can't be read are listed and left out. An older file also brings back log entries that you deleted since. **Replace everything instead** is a separate choice and offers a backup first.
 - **Nutrition > More > Deleted items** puts back a deleted recipe, usual, food or tag.
-- The food log CSV has one row per entry: `id`, `date`, `time`, `meal`, `name`, `kind`, `ref_id`, `servings`, `grams`, `calories`, `protein_g`, `carbs_g`, `fat_g`, `fiber_g`, `saturated_fat_g`, `estimated`, `incomplete`. `incomplete` names the nutrients that one of the foods had no value for. An empty cell means unknown, not zero.
+- The food log CSV has one row per entry: `id`, `date`, `time`, `meal`, `name`, `kind`, `ref_id`, `servings`, `grams`, `calories`, `protein_g`, `carbs_g`, `fat_g`, `fiber_g`, `saturated_fat_g`, `estimated`, `incomplete`, `cooked`. `cooked` says `yes` when a recipe was logged by its cooked weight. `incomplete` names the nutrients that one of the foods had no value for. An empty cell means unknown, not zero.
 - The workout CSV `liftosaur_YYYYMMDD.csv` did not change.
 - The GitHub sync in `docs/fork-sync.md` does not include nutrition. `snapshot/storage.json` holds workouts only.
 

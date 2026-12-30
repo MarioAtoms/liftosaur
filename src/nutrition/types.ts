@@ -74,6 +74,7 @@ export interface IRecipeSource {
 export interface IPortion {
   servings?: number;
   grams?: number;
+  cooked?: boolean;
 }
 
 export interface IRecipe {
