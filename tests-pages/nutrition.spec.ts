@@ -156,3 +156,55 @@ test("dark theme and first-run setup from the bottom bar", async ({ page }) => {
   await skipSetup(page);
   await expect(page.getByTestId("today-summary")).toBeVisible();
 });
+
+test("every screen fits a phone, with targets big enough to tap", async ({ page }) => {
+  const routes = ["today", "recipes", "recipe&id=rkp-20-chicken-and-broccoli-stir-fry", "grocery", "plan"];
+  routes.push("reports", "usuals", "nfc");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const route of routes) {
+      await page.goto(`${APP}?nutrition=${route}`);
+      await expect(page.getByTestId("tab-today"), route).toBeVisible();
+      await expect(page.locator("main button").first(), route).toBeVisible();
+      const faults = await page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const wide = main.scrollWidth > main.clientWidth + 1 ? [`scrolls sideways: ${main.scrollWidth}`] : [];
+        const small = Array.from(main.querySelectorAll<HTMLElement>("button, a, select, input:not([type=checkbox])"))
+          .filter((element) => element.offsetParent != null)
+          .map((element) => ({ element, box: element.getBoundingClientRect() }))
+          .filter(({ box }) => box.height < 40 || box.width < 24)
+          .map(({ element, box }) => `${element.dataset.testid ?? element.textContent}: ${box.width}x${box.height}`);
+        return [...wide, ...small];
+      });
+      expect(faults, `${route} at ${width}`).toEqual([]);
+    }
+  }
+});
+
+test("a double tap logs once, and a deleted recipe can be put back", async ({ page }) => {
+  await page.goto(`${APP}?nutrition=today`);
+  await page.getByTestId("usual-usual-orgain-smoothie").dblclick();
+  await expect(page.getByTestId("log-entry")).toHaveCount(1);
+  await page.waitForTimeout(300);
+  expect(await savedLogs(page)).toHaveLength(1);
+  await page.getByTestId("tab-recipes").click();
+  await page.locator("[data-testid^=recipe-rkp]").first().click();
+  await page.getByTestId("recipe-delete").click();
+  await expect(page.getByTestId("recipe-count")).toHaveText("43 recipes");
+  await page.getByTestId("tab-more").click();
+  await page.getByTestId("more-deleted").click();
+  await page.locator("[data-testid^=restore-rkp]").click();
+  await page.getByTestId("tab-recipes").click();
+  await expect(page.getByTestId("recipe-count")).toHaveText("44 recipes");
+});
+
+test("a link in the address bar works while the app is open", async ({ page }) => {
+  await page.goto(`${APP}?nutrition=recipes`);
+  await expect(page.getByTestId("recipe-count")).toBeVisible();
+  await page.evaluate(() => {
+    window.location.hash = "#/nutrition/log?meal=usual-orgain-smoothie";
+  });
+  await expect(page.getByTestId("quick-title")).toHaveText("Logged");
+  await expect(page).toHaveURL(new RegExp(`${APP}$`));
+  expect(await savedLogs(page)).toHaveLength(1);
+});
