@@ -5,6 +5,9 @@ declare let __ASSET_BASE__: string;
 
 const cacheName = `mario-lift-${__COMMIT_HASH__}`;
 const base = __ASSET_BASE__;
+const nutritionPath = `${base}/app/nutrition`;
+const nutritionNetworkWaitMs = 2500;
+const nutritionChunks: string[] = (self as unknown as { __NUTRITION_CHUNKS__?: string[] }).__NUTRITION_CHUNKS__ ?? [];
 
 const filesToCache: Array<string | RegExp> = [
   `${base}/app.css?version=${__COMMIT_HASH__}`,
@@ -21,6 +24,7 @@ const filesToCache: Array<string | RegExp> = [
   `${base}/icons/icon512.png`,
   `${base}/manifest.json`,
   `${base}/notification.m4r`,
+  ...nutritionChunks,
 ];
 
 function shellPathnames(): string[] {
@@ -30,7 +34,15 @@ function shellPathnames(): string[] {
 }
 
 function isShellPath(pathname: string): boolean {
-  return pathname === "index.html" || shellPathnames().includes(pathname);
+  return pathname === "index.html" || shellPathnames().includes(pathname) || isNutritionPath(pathname);
+}
+
+function isNutritionPath(pathname: string): boolean {
+  return pathname === nutritionPath || pathname.startsWith(`${nutritionPath}/`);
+}
+
+function isNutritionLink(url: URL): boolean {
+  return isNutritionPath(url.pathname) || (isShellPath(url.pathname) && url.searchParams.has("nutrition"));
 }
 
 function shellIndexUrl(): string {
@@ -92,6 +104,10 @@ function initialize(service: ServiceWorkerGlobalScope): void {
     if (url.origin !== self.location.origin) {
       return;
     }
+    if (isNutritionLink(url)) {
+      event.respondWith(nutritionShell(event.request));
+      return;
+    }
     if (isShellPath(url.pathname)) {
       event.respondWith(networkFirstShell(event.request));
       return;
@@ -121,6 +137,17 @@ async function networkFirstShell(request: Request): Promise<Response> {
     }
     return new Response("Offline", { status: 503, headers: { "content-type": "text/plain" } });
   }
+}
+
+// A tag tap on a weak signal must not wait for a slow network, so the saved page answers after a short wait.
+async function nutritionShell(request: Request): Promise<Response> {
+  const saved = await caches.match(shellIndexUrl());
+  if (saved == null) {
+    return networkFirstShell(request);
+  }
+  const network = fetch(shellIndexUrl()).then((response) => (response.ok ? response : saved));
+  const wait = new Promise<Response>((resolve) => setTimeout(() => resolve(saved), nutritionNetworkWaitMs));
+  return Promise.race([network, wait]).catch(() => saved);
 }
 
 async function cacheFirstAsset(request: Request, url: URL): Promise<Response> {

@@ -80,6 +80,7 @@ export type IRootStackParamList = {
   onboarding: NavigatorScreenParams<IOnboardingStackParamList>;
   mainTabs: NavigatorScreenParams<IRootTabParamList>;
   subscription: undefined;
+  nutrition: undefined;
   exerciseLiftoEditorModal:
     | { programId: string; key: string; dayData: Required<IDayData>; fromWorkout?: boolean }
     | undefined;
@@ -181,6 +182,7 @@ export type IRootStackParamList = {
 
 export type IRootLevelScreenParamList = {
   subscription: undefined;
+  nutrition: undefined;
 };
 
 export type IAllScreenParamList = IOnboardingStackParamList &

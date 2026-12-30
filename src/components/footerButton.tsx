@@ -5,7 +5,7 @@ import { ITab } from "../models/screen";
 import { StringUtils_dashcase } from "../utils/string";
 
 export interface IProps {
-  name: ITab;
+  name: ITab | "nutrition";
   icon: (isActive: boolean) => JSX.Element;
   currentTab: ITab;
   hasDot?: boolean;

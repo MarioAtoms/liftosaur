@@ -1,3 +1,5 @@
+import { AppBackup_export, AppBackup_offerRestore } from "../nutrition/appBackup";
+import { AppBackup_split } from "../nutrition/appBackupFile";
 import { IThunk, IDispatch } from "./types";
 import type { NavigationAction } from "@react-navigation/native";
 import { IScreen, IScreenData, IScreenParams } from "../models/screen";
@@ -1733,7 +1735,8 @@ export function Thunk_fetchRevisions(programId: string, cb: () => void): IThunk 
 export function Thunk_exportStorage(): IThunk {
   return async (dispatch, getState, env) => {
     dispatch(Thunk_postevent("export-storage-to-json"));
-    ImportExporter_exportStorage(getState().storage);
+    const nutrition = await AppBackup_export();
+    ImportExporter_exportStorage(getState().storage, nutrition);
   };
 }
 
@@ -1790,10 +1793,12 @@ export function Thunk_importStorage(maybeStorage: string): IThunk {
       Dialog_alert("Couldn't parse the provided file");
       return;
     }
-    const result = Storage_get(parsedMaybeStorage, false);
+    const { storage, nutrition } = AppBackup_split(parsedMaybeStorage);
+    const result = Storage_get(storage, false);
     if (result.success) {
       updateState(dispatch, [lb<IState>().p("storage").record(result.data)], "Importing Storage");
       Dialog_alert("Successfully imported");
+      await AppBackup_offerRestore(nutrition);
     } else {
       Dialog_alert(`Couldn't import the storage, errors: \n${result.error.join("\n")}`);
     }

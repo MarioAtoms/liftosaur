@@ -6,9 +6,9 @@ import { ILogEntry, INutritionData, INutritionSettings, INutritionWrite } from "
 type IListener = () => void;
 
 export interface INutritionStore {
-  get(): INutritionData | undefined;
-  error(): string | undefined;
-  subscribe(listener: IListener): () => void;
+  get: () => INutritionData | undefined;
+  error: () => string | undefined;
+  subscribe: (listener: IListener) => () => void;
   open(): Promise<INutritionData>;
   reload(): Promise<INutritionData>;
   commit(writes: INutritionWrite[]): Promise<INutritionWrite[]>;

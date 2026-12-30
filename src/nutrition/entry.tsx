@@ -9,18 +9,16 @@ import {
 import { useNutritionPrefs } from "./usePrefs";
 import type { INutritionHost } from "./views/context";
 
-const Root = lazy(() => import(/* webpackChunkName: "nutrition" */ "./views/root"));
-const HomeCard = lazy(() => import(/* webpackChunkName: "nutrition-home" */ "./views/homeCard"));
-const Nudge = lazy(() => import(/* webpackChunkName: "nutrition-nudge" */ "./views/workoutNudge"));
+const Root = lazy(() => import("./views/root"));
+const HomeCard = lazy(() => import("./views/homeCard"));
+const Nudge = lazy(() => import("./views/workoutNudge"));
 
 export function NutritionEntry_start(href: string): void {
   const link = NutritionLaunch_capture(href);
   if (link == null) {
     return;
   }
-  import(/* webpackChunkName: "nutrition" */ "./boot")
-    .then((boot) => boot.Boot_run(link))
-    .catch(NutritionLaunch_releaseModals);
+  import("./boot").then((boot) => boot.Boot_run(link)).catch(NutritionLaunch_releaseModals);
 }
 
 export function useNutritionHoldsModals(): boolean {

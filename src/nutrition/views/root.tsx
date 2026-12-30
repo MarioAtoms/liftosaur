@@ -34,7 +34,7 @@ export default function NutritionRoot(props: { host: INutritionHost; store?: INu
   useEffect(() => Route_listen(setStack), []);
   const current = stack.length > 0 ? stack : data != null ? [{ name: data.settings.startScreen } as IRoute] : [];
   const change = useCallback(
-    (update: (stack: IRoute[]) => IRoute[]) => {
+    (update: (routes: IRoute[]) => IRoute[]) => {
       const next = update(current);
       if (next.length === 0) {
         host.close();

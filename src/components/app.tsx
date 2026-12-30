@@ -58,6 +58,9 @@ import { getCurrentScreenData } from "../navigation/navigationService";
 import { StateContext } from "../navigation/StateContext";
 import { TrackedStateProvider } from "../navigation/TrackedStateContext";
 import { ClickTrackingContext } from "../utils/clickTracking";
+import { useNutritionHoldsModals } from "../nutrition/entry";
+import { NutritionLaunch_consume } from "../nutrition/launch";
+import { NutritionNavigation_open } from "../navigation/nutritionNavigation";
 import { AppNavigator } from "../navigation/AppNavigator";
 import type { IScreen } from "../models/screen";
 
@@ -87,6 +90,9 @@ function getScreenNameFromNavState(navState: NavigationState | undefined): IScre
   }
   if (rootRoute.name === "subscription") {
     return "subscription";
+  }
+  if (rootRoute.name === "nutrition") {
+    return "nutrition";
   }
   const mainTabsState = rootRoute.state as NavigationState | undefined;
   if (!mainTabsState) {
@@ -156,7 +162,15 @@ export function AppView(props: IProps): JSX.Element | null {
 
   const [isNavReady, setIsNavReady] = useState(false);
 
-  useOnloadModals(state, dispatch, isNavReady);
+  const canShowModals = !useNutritionHoldsModals() && isNavReady;
+
+  useEffect(() => {
+    if (isNavReady && NutritionLaunch_consume() != null) {
+      NutritionNavigation_open();
+    }
+  }, [isNavReady]);
+
+  useOnloadModals(state, dispatch, canShowModals);
 
   const showCorruptedState = state.errors.corruptedstorage != null;
   const prevShowCorruptedState = useRef(false);
@@ -172,23 +186,23 @@ export function AppView(props: IProps): JSX.Element | null {
 
   const prevShowSignupRequest = useRef(false);
   useEffect(() => {
-    if (!isNavReady) {
+    if (!canShowModals) {
       return;
     }
     if (state.showSignupRequest && !prevShowSignupRequest.current) {
       navigateToModal("signupRequestModal");
     }
     prevShowSignupRequest.current = !!state.showSignupRequest;
-  }, [isNavReady, state.showSignupRequest]);
+  }, [canShowModals, state.showSignupRequest]);
 
   useEffect(() => {
-    if (!isNavReady) {
+    if (!canShowModals) {
       return;
     }
     if (state.tour) {
       navigateToModal("tourModal");
     }
-  }, [isNavReady, state.tour]);
+  }, [canShowModals, state.tour]);
 
   const checkToursRef = useRef(() => {
     const tourId = TourConfigs_findTourId(stateRef.current, true);

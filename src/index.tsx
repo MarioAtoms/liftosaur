@@ -22,6 +22,7 @@ import { Service } from "./api/service";
 import { UrlUtils_build } from "./utils/url";
 import { AsyncQueue } from "./utils/asyncQueue";
 import { DeviceId_get } from "./utils/deviceId";
+import { NutritionEntry_start } from "./nutrition/entry";
 
 IndexedDBUtils_initializeForSafari();
 
@@ -36,6 +37,7 @@ const timer = new TimerBridge();
 const audio = new AudioInterface(timer);
 const persistence = new Persistence();
 const url = UrlUtils_build(document.location.href);
+NutritionEntry_start(document.location.href);
 const userId = url.searchParams.get("userid") || undefined;
 const adminKey = url.searchParams.get("admin");
 

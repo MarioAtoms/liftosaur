@@ -15,8 +15,9 @@ import { IExportedPlannerProgram } from "../pages/planner/models/types";
 import { PlannerProgram_convertExportedPlannerToProgram } from "../pages/planner/models/plannerProgram";
 import { Settings_build } from "../models/settings";
 
-export function ImportExporter_exportStorage(storage: IStorage): void {
-  Exporter_toFile(`liftosaur-${DateUtils_formatYYYYMMDD(Date.now())}.json`, JSON.stringify(storage, null, 2));
+export function ImportExporter_exportStorage(storage: IStorage, nutrition?: object): void {
+  const contents = nutrition != null ? { ...storage, nutrition } : storage;
+  Exporter_toFile(`liftosaur-${DateUtils_formatYYYYMMDD(Date.now())}.json`, JSON.stringify(contents, null, 2));
 }
 
 function isPlanProgram(program: IExportedProgram | IExportedPlannerProgram): program is IExportedPlannerProgram {

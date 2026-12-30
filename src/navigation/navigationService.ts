@@ -6,9 +6,9 @@ import type { IAllScreenParamList, IRootStackParamList } from "./types";
 import { PerfNavTracker_recordTap } from "../utils/perfNavTracker";
 import { HermesProfile_captureOnce } from "../utils/hermesProfile";
 
-export type IRootStack = "onboarding" | "mainTabs" | "subscription";
+export type IRootStack = "onboarding" | "mainTabs" | "subscription" | "nutrition";
 
-export type IModalScreen = Exclude<keyof IRootStackParamList, "onboarding" | "mainTabs" | "subscription">;
+export type IModalScreen = Exclude<keyof IRootStackParamList, "onboarding" | "mainTabs" | "subscription" | "nutrition">;
 
 export function navigateToModal<T extends IModalScreen>(
   ...args: undefined extends IRootStackParamList[T]

@@ -9,6 +9,7 @@ import { FooterButton } from "./footerButton";
 import { IconGraphs } from "./icons/iconGraphs";
 import { IconHome } from "./icons/iconHome";
 import { IconMe } from "./icons/iconMe";
+import { IconNutrition } from "./icons/iconNutrition";
 import { Tailwind_semantic, Tailwind_colors } from "../utils/tailwindConfig";
 import { IconDoc2 } from "./icons/iconDoc2";
 import { INavCommon } from "../models/state";
@@ -16,6 +17,8 @@ import { IconBarbell2 } from "./icons/iconBarbell2";
 import { ObjectUtils_values } from "../utils/object";
 import { Program_evaluate } from "../models/program";
 import { navigateToModal } from "../navigation/navigationService";
+import { NutritionNavigation_open } from "../navigation/nutritionNavigation";
+import { useNutritionPrefs } from "../nutrition/usePrefs";
 
 interface IFooterProps {
   dispatch: IDispatch;
@@ -50,6 +53,7 @@ export function Footer2View(props: IFooterProps): JSX.Element {
     (i) => i?.type === "fetchStorage" && !i.endTime
   );
   const hasErrorsInProgram = getHasErrorsInProgram(props.navCommon);
+  const { showInNav } = useNutritionPrefs();
   const insets = useSafeAreaInsets();
   const nativeShadow = getNativeShadowStyle(semantic);
   return (
@@ -95,6 +99,15 @@ export function Footer2View(props: IFooterProps): JSX.Element {
             Workout
           </Text>
         </View>
+        {showInNav && (
+          <FooterButton
+            name="nutrition"
+            currentTab={currentTab}
+            icon={() => <IconNutrition color={inactiveColor} />}
+            text="Nutrition"
+            onClick={NutritionNavigation_open}
+          />
+        )}
         <FooterButton
           name="graphs"
           currentTab={currentTab}

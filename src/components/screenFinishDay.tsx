@@ -1,4 +1,5 @@
 import { JSX, useState } from "react";
+import { NutritionWorkoutNudge } from "../nutrition/entry";
 import { View, Pressable, Platform } from "react-native";
 import { SvgUri, SvgXml } from "react-native-svg";
 import { BundledImages_svgXml } from "../utils/bundledImages";
@@ -147,6 +148,8 @@ export function ScreenFinishDay(props: IProps): JSX.Element {
             })}
           </View>
         )}
+
+        <NutritionWorkoutNudge />
 
         <View className="px-4 py-2 mt-2 rounded-lg bg-background-purpledark" testID="sets-per-muscle-group">
           <GroupHeader name="Sets per muscle group" />

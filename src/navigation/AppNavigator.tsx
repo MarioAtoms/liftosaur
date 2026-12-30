@@ -37,6 +37,7 @@ import {
   NavScreenProgramPreviewOnboarding,
 } from "./screens/NavScreenOnboarding";
 import { NavScreenProgress, NavScreenFinishDay, NavScreenSubscription } from "./screens/NavScreenWorkout";
+import { NavScreenNutrition } from "./screens/NavScreenNutrition";
 import { NavScreenGraphs } from "./screens/NavScreenGraphs";
 import {
   NavScreenSettings,
@@ -344,6 +345,7 @@ export function AppNavigator(props: { initialScreen?: IScreen }): JSX.Element {
           component={NavScreenSubscription}
           options={{ ...stackScreenOptions, headerShown: true }}
         />
+        <RootStack.Screen name="nutrition" component={NavScreenNutrition} />
         <RootStack.Group
           screenOptions={{
             presentation: "transparentModal",

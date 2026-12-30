@@ -7,6 +7,9 @@ import { buildNavCommon } from "../utils";
 import { ProgramHistoryView } from "../../components/programHistory";
 import { ChooseProgramView } from "../../components/chooseProgram";
 import { Program_getProgram } from "../../models/program";
+import { NutritionHomeCard } from "../../nutrition/entry";
+import { WorkoutDays_from } from "../../nutrition/workoutDays";
+import { NutritionNavigation_open } from "../nutritionNavigation";
 import { useScreenPerf } from "../../utils/useScreenPerf";
 import { ImagePreloader_preload } from "../../utils/imagePreloader";
 
@@ -50,6 +53,10 @@ export function NavScreenMain(): JSX.Element {
 
   return (
     <View className="flex-1 bg-background-default" style={{ paddingTop: insets.top }}>
+      <NutritionHomeCard
+        workoutDays={WorkoutDays_from(untrack(state.storage.history))}
+        onOpen={NutritionNavigation_open}
+      />
       <ProgramHistoryView
         progress={ongoingProgress}
         navCommon={navCommon}
