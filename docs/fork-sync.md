@@ -9,6 +9,7 @@ This runs only when offline-fork mode is on and a token is saved in Settings. Th
 The phone writes these paths.
 
 - `snapshot/storage.json` is the full storage object, pretty printed. With **Include body stats** off, `stats` is empty and `deletedStats` is `[]`.
+- Nutrition is not in the snapshot. Its data lives in a separate database, described in `docs/fork-nutrition.md`.
 - `snapshot/meta.json` describes the push. The fields are below.
 - `outbox/applied.json` is the result of each request id.
 

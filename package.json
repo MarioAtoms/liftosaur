@@ -82,6 +82,7 @@
     "cdk-deploy": "npm run build:lambda && rm -rf ./dist-lambda/node_modules && cdk deploy --all",
     "test": "mocha -r ts-node/register --timeout 0 test/*.test.ts test/**/*.test.ts",
     "playwright": "playwright test --retries 3",
+    "test:pages": "playwright test -c playwright.pages.config.ts",
     "onetest": "TS_NODE_TRANSPILE_ONLY=1 mocha -r ts-node/register --timeout 0",
     "test:render": "jest -c jest.render.config.js --testTimeout=5000",
     "sitemap": "TS_NODE_TRANSPILE_ONLY=1 ts-node ./src/sitemap.ts",
