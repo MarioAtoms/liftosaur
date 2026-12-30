@@ -45,7 +45,7 @@ export function memoryDb(raw: INutritionRaw = NutritionDb_empty()): IMemoryDb {
       delete actions[key];
     },
     libraryAll: async () => Object.values(library),
-    libraryPut: async (foods) => foods.forEach((food) => (library[food.id] = food)),
+    libraryPut: async (foods) => foods.forEach((item) => (library[item.id] = item)),
     libraryClear: async () => {
       library = {};
     },

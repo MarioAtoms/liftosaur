@@ -148,6 +148,7 @@ export interface ILogEntry {
   unknown: INutrientKey[];
   estimated: boolean;
   containsRice?: boolean;
+  adjusted?: boolean;
   via: "tap" | "nfc" | "link" | "copy" | "import";
 }
 
@@ -288,6 +289,8 @@ export interface INutritionSettings {
   itemDepartments: Record<string, string>;
   staples: string[];
   workoutNudge: boolean;
+  showInNav: boolean;
+  showOnHome: boolean;
   checkIn: ICheckInSettings;
   backupReminder: boolean;
   lastBackupAt?: number;

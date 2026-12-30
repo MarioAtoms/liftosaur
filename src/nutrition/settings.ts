@@ -46,6 +46,8 @@ export function Settings_defaults(): INutritionSettings {
     itemDepartments: {},
     staples: ["water", "salt", "black pepper", "salt and pepper"],
     workoutNudge: false,
+    showInNav: true,
+    showOnHome: true,
     checkIn: { enabled: false, baseUrl: "", kind: "attribute", value: "meal" },
     backupReminder: true,
   };
@@ -55,7 +57,17 @@ export type ISettingsGroup = "targets" | "dashboard" | "logging" | "recipes" | "
 
 const GROUP_KEYS: Record<ISettingsGroup, (keyof INutritionSettings)[]> = {
   targets: ["targets", "schedule", "workoutMakesTrainingDay"],
-  dashboard: ["visibleNutrients", "showUsuals", "showSuggestions", "startScreen", "theme", "units", "sections"],
+  dashboard: [
+    "visibleNutrients",
+    "showUsuals",
+    "showSuggestions",
+    "startScreen",
+    "theme",
+    "units",
+    "sections",
+    "showInNav",
+    "showOnHome",
+  ],
   logging: ["haptics", "confirmMs", "duplicateMs", "afterQuickLog", "riceWarning", "dairyFreeFirst", "workoutNudge"],
   recipes: ["recipeSort", "recipeFilter", "savedFilters", "keepAwake"],
   grocery: ["departments", "itemDepartments", "staples"],

@@ -67,15 +67,21 @@ export function Diary_lastPortion(data: INutritionData, kind: ITargetKind, id: s
     return data.recipes[id]?.lastPortion ?? { servings: 1 };
   }
   const meal = data.meals[id];
-  return meal?.defaultPortion ?? meal?.lastPortion ?? { servings: 1 };
+  return meal?.lastPortion ?? meal?.defaultPortion ?? (meal != null && Meal_needsWeight(meal) ? {} : { servings: 1 });
 }
 
-export function Diary_total(data: INutritionData, kind: ITargetKind, id: string, portion: IPortion): INutritionTotal {
+export function Diary_total(
+  data: INutritionData,
+  kind: ITargetKind,
+  id: string,
+  portion: IPortion,
+  recipe?: IRecipe
+): INutritionTotal {
   if (kind === "food") {
     return Food_forPortion(data.foods[id], portion);
   }
   return kind === "recipe"
-    ? Recipe_forPortion(data.recipes[id], portion, data.foods)
+    ? Recipe_forPortion(recipe ?? Recipe_forLogging(data.recipes[id], data.recipes), portion, data.foods)
     : Meal_forPortion(data.meals[id], portion, data);
 }
 
@@ -103,6 +109,9 @@ export function Diary_build(data: INutritionData, request: ILogRequest, id: stri
   };
   if (target.rice) {
     entry.containsRice = true;
+  }
+  if (request.recipe != null && request.recipe !== data.recipes[request.id]) {
+    entry.adjusted = true;
   }
   return { type: "entry", entry };
 }
@@ -213,12 +222,14 @@ function portionFactor(entry: ILogEntry, portion: IPortion, data: INutritionData
 }
 
 export function Diary_refreshed(entry: ILogEntry, data: INutritionData): ILogEntry | undefined {
-  if (entry.kind === "quick" || entry.refId == null) {
+  if (entry.kind === "quick" || entry.refId == null || entry.adjusted) {
     return undefined;
   }
+  const logged = entry.kind === "recipe" ? data.recipes[entry.refId] : undefined;
+  const recipe = logged != null && Recipe_displayName(logged) === entry.name ? logged : undefined;
   const built = Diary_build(
     data,
-    { kind: entry.kind, id: entry.refId, portion: entry.portion, via: entry.via },
+    { kind: entry.kind, id: entry.refId, portion: entry.portion, via: entry.via, recipe },
     entry.id,
     Date.parse(entry.at)
   );
