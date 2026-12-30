@@ -5,7 +5,7 @@ shortDescription: "Import workout history from Hevy or a CSV file, with a previe
 category: "Sharing and data"
 order: 30
 datePublished: "2026-09-27"
-dateModified: "2026-09-28"
+dateModified: "2026-12-30"
 screenshots: [import-export-export, import-export-import]
 ---
 
@@ -77,6 +77,8 @@ Tap **Undo** next to an import. The app asks to confirm, and warns you if you ed
 Tap **Import data from JSON file** and pick a file made by **Export data to JSON file**. The app warns you first: "Importing new data will wipe out your current data." Tap OK to replace everything in the app with the contents of the file.
 
 Old backups work too. The app runs its data migrations on the file before loading it.
+
+In Strength and Honor, the file also holds your nutrition data. After the workouts load, the app asks before it adds the nutrition part, and it keeps what you already have. A file without nutrition leaves your food log as it is.
 
 ## Import a program from a JSON file
 

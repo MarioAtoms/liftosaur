@@ -44,6 +44,8 @@ function pagesAssetBase() {
 
 const pagesBase = pagesAssetBase();
 
+const { nutritionShortcuts, nutritionPagesPlugin } = require("./scripts/nutritionPages");
+
 function manifestCopy(filename) {
   return {
     from: "manifest.webmanifest",
@@ -62,6 +64,7 @@ function manifestCopy(filename) {
       manifest.display = "standalone";
       manifest.theme_color = "#5b21b6";
       manifest.background_color = "#ffffff";
+      manifest.shortcuts = nutritionShortcuts(pagesBase, manifest.icons);
       manifest.prefer_related_applications = false;
       delete manifest.related_applications;
       if (Array.isArray(manifest.icons)) {
@@ -472,7 +475,7 @@ const mainConfig = {
           ]
         : []),
     ]),
-    ...(offlineFork ? [prefixAssetPathsPlugin(pagesBase)] : []),
+    ...(offlineFork ? [prefixAssetPathsPlugin(pagesBase), nutritionPagesPlugin(pagesBase)] : []),
   ],
   mode: process.env.NODE_ENV === "production" ? "production" : "development",
   watchOptions: {

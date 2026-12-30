@@ -39,6 +39,8 @@ import { Features_isEnabled } from "../utils/features";
 import { Slider } from "./primitives/slider";
 import { usePerfRenderCount } from "../utils/usePerfRenderCount";
 import { OfflineFork_isEnabled } from "../offlineFork";
+import { NutritionLaunch_isAvailable } from "../nutrition/launch";
+import { NutritionNavigation_open } from "../navigation/nutritionNavigation";
 import { GithubSyncSettings } from "./githubSyncSettings";
 
 interface IProps {
@@ -82,6 +84,9 @@ function ScreenSettingsInner(props: IProps): JSX.Element {
           props.dispatch(Thunk_pushScreen("programs"));
         }}
       />
+      {NutritionLaunch_isAvailable() && (
+        <MenuItem name="Nutrition" shouldShowRightArrow={true} onClick={NutritionNavigation_open} />
+      )}
       <GroupHeader name="Account" topPadding={true} />
       {OfflineFork_isEnabled() ? (
         <>

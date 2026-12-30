@@ -44,10 +44,12 @@
     "test/**/*",
     "test-render/**/*",
     "tests/**/*",
+    "tests-pages/**/*",
     "aihelpers/**/*",
     "index.native.ts",
     "devserver.ts",
     "playwright.config.ts",
+    "playwright.pages.config.ts",
     "uniwind-types.d.ts"
   ]
 }

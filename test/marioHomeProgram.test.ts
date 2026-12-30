@@ -22,11 +22,11 @@ function liftoscript(): string {
   return match[1].trim();
 }
 
-function workingWeights(record: IHistoryRecord): { name: string; reps: number[]; weight: number }[] {
+function workingWeights(record: IHistoryRecord): { name: string; reps: (number | undefined)[]; weight?: number }[] {
   return record.entries.map((entry) => ({
     name: entry.exercise?.id ?? "",
     reps: entry.sets.map((set) => set.reps),
-    weight: entry.sets[0]?.weight.value,
+    weight: entry.sets[0]?.weight?.value,
   }));
 }
 
@@ -48,10 +48,7 @@ describe("Mario Home (Ironmaster)", () => {
   });
 
   it("starts Legs at the prescribed pound weights", () => {
-    const program = {
-      ...Program_create("Mario Home (Ironmaster)", "mario-home"),
-      planner: { vtype: "planner" as const, name: "Mario Home (Ironmaster)", weeks: [] },
-    };
+    const program = Program_create("Mario Home (Ironmaster)", "mario-home");
     const { detail } = parseProgramMarkdownContent(
       fs.readFileSync(path.resolve(__dirname, "../programs/builtin/mario-home.md"), "utf8"),
       { id: "mario-home", name: "Mario Home (Ironmaster)" }
@@ -79,7 +76,7 @@ describe("Mario Home (Ironmaster)", () => {
       [15, 15],
     ]);
     expect(record.entries[2].sets.map((set) => set.minReps)).to.eql([8, 8]);
-    expect(sets.every((set) => record.entries[0].sets[0].weight.unit === "lb")).to.equal(true);
+    expect(sets.every((set) => record.entries[0].sets[0].weight?.unit === "lb")).to.equal(true);
     expect(record.entries[0].warmupSets).to.eql([]);
   });
 
@@ -142,6 +139,7 @@ describe("Mario Home (Ironmaster)", () => {
     expect(migrated.settings.gyms[0].equipment.kettlebell?.setup).to.eql(
       EquipmentDefaults_build("lb").kettlebell?.setup
     );
-    expect(migrated.settings.gyms[0].equipment.dumbbell?.setup?.ranges).to.eql([{ from: 10, to: 50, step: 5 }]);
+    const dumbbell = migrated.settings.gyms[0].equipment.dumbbell?.setup;
+    expect(dumbbell?.type === "fixed" && dumbbell.ranges).to.eql([{ from: 10, to: 50, step: 5 }]);
   });
 });

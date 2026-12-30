@@ -16,6 +16,22 @@
 -->
 
 ---
+date: 2026-12-30
+title: Nutrition in Strength and Honor
+---
+
+**Nutrition** is a new button in the bottom bar. It has 44 recipes, a food diary, your macros, a meal plan and a grocery list. Everything stays on your phone and works offline.
+
+- **Log in one tap.** Tap a usual on Today, repeat a recent meal, or search recipes and foods. Every log has Undo.
+- **Log with an NFC tag.** Open **Nutrition**, then **More**, then **NFC tags**. Write a tag for your shaker or rice cooker, and tap your phone on it.
+- **Change any recipe.** Swap an ingredient, see the new protein and calories at once, and save it as your own version. The original stays.
+- **Set your own targets.** You can use different targets for training, walking and rest days. A finished workout can switch the day for you.
+- **Make a grocery list.** Pick recipes and servings. The list adds up ingredients and groups them by department.
+- **Keep a backup.** The full JSON export now includes nutrition. Older files still open.
+
+Press and hold the app icon for quick shortcuts. All recipe numbers are estimates.
+
+---
 date: 2026-10-28
 title: Strings support in Liftoscript
 ---
