@@ -1,6 +1,6 @@
 import { CSV_toString } from "../utils/csv";
 import { Csv_safeCell } from "./csv";
-import { Grocery_customItem, Grocery_groups, Grocery_quantityText } from "./grocery";
+import { Grocery_customItem, Grocery_fullName, Grocery_groups, Grocery_quantityText } from "./grocery";
 import { IGroceryItem, IGroceryList, INutritionSettings, INutritionWrite } from "./types";
 
 const LIST_ID = "current";
@@ -25,6 +25,10 @@ export function GroceryEdit_remove(
   return (list?.items ?? []).filter(keep);
 }
 
+export function GroceryEdit_find(list: IGroceryList | undefined, name: string): IGroceryItem | undefined {
+  return list?.items.find((row) => Grocery_fullName(row.name) === Grocery_fullName(name));
+}
+
 export function GroceryEdit_add(
   list: IGroceryList | undefined,
   name: string,
@@ -32,7 +36,7 @@ export function GroceryEdit_add(
 ): IGroceryItem[] {
   const item = Grocery_customItem(name, settings);
   const items = list?.items ?? [];
-  const existing = items.find((row) => row.key === item.key || row.name.toLowerCase() === item.name.toLowerCase());
+  const existing = GroceryEdit_find(list, name);
   if (existing == null) {
     return [...items, item];
   }

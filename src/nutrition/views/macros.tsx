@@ -22,7 +22,8 @@ export function ProteinRing(props: { total: INutritionTotal; targets: ITargets }
   const progress = Target_progress(value, targets.protein);
   const goal = Target_isSet(targets.protein);
   const remaining = goal ? Target_remaining(value, targets.protein, "protein") : "no target set";
-  const text = `${Nutrients_format(total, "protein")} g protein`;
+  const known = total.nutrients.protein != null;
+  const text = known ? `${Nutrients_format(total, "protein")} g protein` : "Protein unknown";
   return (
     <div
       className="relative h-40 w-40 shrink-0"
@@ -47,8 +48,8 @@ export function ProteinRing(props: { total: INutritionTotal; targets: ITargets }
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="text-4xl leading-none font-bold" data-testid="protein-value">
-          {Nutrients_format(total, "protein")}
-          <span className="text-lg font-semibold">g</span>
+          {known ? Nutrients_format(total, "protein") : "?"}
+          {known && <span className="text-lg font-semibold">g</span>}
         </span>
         <span className="text-xs text-text-secondary">protein</span>
         <span className="mt-1 text-xs font-semibold text-text-purple" data-testid="protein-remaining">

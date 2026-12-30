@@ -223,16 +223,31 @@ export function Ingredient_convert(ingredient: IIngredient, unit: string, food?:
   const counted =
     Amount_kind(unit) === "weight" && Amount_kind(ingredient.unit) !== "weight" ? ownGrams(ingredient) : 0;
   const amount =
-    counted > 0 ? Amount_convert(counted, "g", unit) : Amount_convert(ingredient.amount, ingredient.unit, unit, food);
+    counted > 0
+      ? Amount_convert(counted, "g", unit)
+      : (amountBefore(ingredient, unit, food) ?? Amount_convert(ingredient.amount, ingredient.unit, unit, food));
   if (amount == null) {
     return undefined;
   }
   const next: IIngredient = { ...ingredient, amount, unit };
+  if (counted > 0) {
+    next.weighedFrom = { amount: ingredient.amount, unit: ingredient.unit, grams: counted };
+  }
   if (ingredient.amountMax != null) {
     next.amountMax = ingredient.amountMax * (amount / ingredient.amount);
   }
   next.text = Ingredient_describe(next);
   return next;
+}
+
+// Going back from grams uses the same weight that gave the grams, so "1 small avocado" comes back as 1.
+function amountBefore(ingredient: IIngredient, unit: string, food?: IFood): number | undefined {
+  const { weighedFrom } = ingredient;
+  if (weighedFrom == null || Amount_kind(unit) === "weight" || Amount_kind(ingredient.unit) !== "weight") {
+    return undefined;
+  }
+  const amount = (weighedFrom.amount * ownGrams(ingredient)) / weighedFrom.grams;
+  return Amount_convert(amount, weighedFrom.unit, unit, food);
 }
 
 function ownGrams(ingredient: IIngredient): number {

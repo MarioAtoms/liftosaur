@@ -61,6 +61,7 @@ export interface IIngredient {
   department: string;
   packageSize?: IPackageSize;
   alternatives?: string[];
+  weighedFrom?: { amount: number; unit: string; grams: number };
   parts: IIngredientPart[];
   nutrients?: INutrients;
 }

@@ -11,6 +11,7 @@ import {
   GroceryEdit_add,
   GroceryEdit_change,
   GroceryEdit_csv,
+  GroceryEdit_find,
   GroceryEdit_remove,
   GroceryEdit_write,
 } from "../groceryEdit";
@@ -31,7 +32,10 @@ export function GroceryScreen(): JSX.Element {
   const write = (items: IGroceryItem[], text?: string): Promise<boolean> =>
     save([GroceryEdit_write(items, Date.now())], text);
   const add = async (): Promise<void> => {
-    if (name.trim() !== "" && (await write(GroceryEdit_add(list, name, data.settings)))) {
+    const existing = GroceryEdit_find(list, name);
+    const known = existing != null && !existing.checked && !existing.have;
+    const text = known ? `${existing.name} is already on your list` : undefined;
+    if (name.trim() !== "" && (await write(GroceryEdit_add(list, name, data.settings), text))) {
       setName("");
     }
   };

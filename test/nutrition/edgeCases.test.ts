@@ -22,6 +22,7 @@ import { FoodForm_from, FoodForm_read, FoodForm_usesByWeight } from "../../src/n
 import { EMPTY_RECIPE_FILTER, Search_recipes } from "../../src/nutrition/foodSearch";
 import { Off_readExport } from "../../src/nutrition/foodSources";
 import { Grocery_build, GROCERY_DEFAULTS } from "../../src/nutrition/grocery";
+import { GroceryEdit_add } from "../../src/nutrition/groceryEdit";
 import { INutritionLink } from "../../src/nutrition/links";
 import { Log_plan } from "../../src/nutrition/logging";
 import { Plan_eaten } from "../../src/nutrition/mealPlan";
@@ -545,6 +546,30 @@ describe("Nutrition versions, plans and saved meals", () => {
     expect(inGrams.length).to.be.greaterThan(300);
     const typed = inGrams.map((line) => Ingredient_grams(Ingredient_setAmount(line, 120, "g", data.foods)));
     expect(typed.filter((grams) => Math.abs(grams - 120) > 0.01)).to.eql([]);
+  });
+
+  it("gives every ingredient its amount back after a look in grams", async () => {
+    const { data } = await seededStore();
+    const lines = Object.values(data.recipes).flatMap((recipe) =>
+      recipe.ingredients.filter((line) => line.amount != null)
+    );
+    const changed = lines.filter((line) => {
+      const own = line.parts.length === 1 ? data.foods[line.parts[0].foodId] : undefined;
+      const back =
+        line.unit != null ? Ingredient_convert(Ingredient_convert(line, "g", own) ?? line, line.unit, own) : line;
+      return back == null || Math.abs((back.amount ?? 0) - (line.amount ?? 0)) > 0.001 || back.parts !== line.parts;
+    });
+    expect(changed.map((line) => line.text)).to.eql([]);
+  });
+
+  it("adds every typed grocery item that isn't on the list yet", async () => {
+    const { data } = await seededStore();
+    const names = ["canned corn", "frozen corn", "ginger", "ground ginger", "Tomatoes", "tomato"];
+    const items = names.reduce(
+      (list, name) => ({ id: "current", updatedAt: NOON, items: GroceryEdit_add(list, name, data.settings) }),
+      Grocery_build(data, [{ recipeId: HUMMUS, servings: 1 }], GROCERY_DEFAULTS, undefined, NOON)
+    ).items;
+    expect(items.filter((item) => item.custom).map((item) => item.name)).to.eql(names.slice(0, 5));
   });
 
   it("lists a product apart from the food whose numbers it borrows", async () => {

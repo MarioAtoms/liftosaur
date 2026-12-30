@@ -21,15 +21,18 @@ const OWN_PRODUCTS = ["lemongrass", "salsa", "doubanjiang", "diced tomatoes", "c
 
 export function Grocery_key(ingredient: IIngredient): string {
   if (OWN_PRODUCTS.some((product) => ingredient.name.toLowerCase().includes(product))) {
-    return `name:${baseName(ingredient.name)}`;
+    return `product:${Grocery_fullName(ingredient.name)}`;
   }
   const foodId = ingredient.parts.length === 1 ? ingredient.parts[0].foodId : undefined;
   return foodId != null ? `food:${foodId}` : `name:${baseName(ingredient.name)}`;
 }
 
 function baseName(name: string): string {
-  const cleaned = Search_normalize(name.toLowerCase().replace(DESCRIPTORS, " "));
-  return cleaned
+  return Grocery_fullName(name.toLowerCase().replace(DESCRIPTORS, " "));
+}
+
+export function Grocery_fullName(name: string): string {
+  return Search_normalize(name)
     .split(" ")
     .filter((word) => word !== "" && !["and", "of", "for", "the"].includes(word))
     .map((word) => SINGULARS[word] ?? word.replace(/([^s])s$/, "$1"))
@@ -108,12 +111,11 @@ export function Grocery_build(
       bought.add(item.key);
     }
   }
-  const staples = new Set(data.settings.staples.map(baseName));
   for (const source of sources) {
     for (const { ingredient, from } of Grocery_ingredients(data, source)) {
       const skip = (ingredient.optional && !options.includeOptional) || (ingredient.sharing && !options.includeSharing);
       if (!skip) {
-        addIngredient(items, bought, ingredient, from, data, staples, options);
+        addIngredient(items, bought, ingredient, from, data, options);
       }
     }
   }
@@ -126,7 +128,6 @@ function addIngredient(
   ingredient: IIngredient,
   from: string,
   data: INutritionData,
-  staples: Set<string>,
   options: IGroceryOptions
 ): void {
   const line = options.riceAsDry ? cookedRiceAsDry(ingredient) : ingredient;
@@ -149,7 +150,7 @@ function addIngredient(
   if (!item.from.includes(from)) {
     item.from.push(from);
   }
-  if (staples.has(baseName(name))) {
+  if (Grocery_isStaple(item, data.settings)) {
     item.have = true;
   }
   const quantity = lineQuantity(line, options);
@@ -277,7 +278,7 @@ export function Grocery_text(list: IGroceryList, settings: INutritionSettings): 
 }
 
 export function Grocery_customItem(name: string, settings: INutritionSettings): IGroceryItem {
-  const key = `name:${baseName(name)}`;
+  const key = `typed:${Grocery_fullName(name)}`;
   return {
     id: key,
     key,
@@ -291,13 +292,16 @@ export function Grocery_customItem(name: string, settings: INutritionSettings): 
 }
 
 export function Grocery_isStaple(item: IGroceryItem, settings: INutritionSettings): boolean {
-  return settings.staples.map(baseName).includes(baseName(item.name));
+  return settings.staples.some((staple) => isStapleFor(staple, item));
+}
+
+function isStapleFor(staple: string, item: IGroceryItem): boolean {
+  return staple === item.key || Grocery_fullName(staple) === Grocery_fullName(item.name);
 }
 
 export function Grocery_toggleStaple(item: IGroceryItem, settings: INutritionSettings): INutritionSettings {
-  const base = baseName(item.name);
   const staples = Grocery_isStaple(item, settings)
-    ? settings.staples.filter((name) => baseName(name) !== base)
-    : [...settings.staples, item.name];
+    ? settings.staples.filter((staple) => !isStapleFor(staple, item))
+    : [...settings.staples, item.key.startsWith("food:") ? item.key : item.name];
   return { ...settings, staples };
 }

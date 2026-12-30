@@ -132,6 +132,9 @@ function PortionFields(props: { value: ILogAction; onChange: (action: ITagAction
           onChange={(unit) => change({ ...amount, unit })}
         />
       </Row>
+      {!weighed && value.portion == null && (
+        <p className="text-xs text-text-secondary">With no amount here, a tap logs the amount you used last.</p>
+      )}
       {weighed && value.portion == null && (
         <p className="text-xs text-text-secondary">With no weight here, the first tap asks for one and remembers it.</p>
       )}
